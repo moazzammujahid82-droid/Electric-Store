@@ -1,0 +1,641 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="DatabaseApp.Views.MainWindow"
+        Title="ElectroStore Management System"
+        Width="1280" Height="800"
+        MinWidth="1000" MinHeight="640"
+        Background="#161618"
+        RequestedThemeVariant="Dark"
+        FontFamily="Segoe UI, Inter, Helvetica, Arial">
+
+    <Window.Resources>
+        <SolidColorBrush x:Key="RailBrush" Color="#1C1C1E"/>
+        <SolidColorBrush x:Key="CardBrush" Color="#222224"/>
+        <SolidColorBrush x:Key="InnerBrush" Color="#2A2A2D"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="#F05454"/>
+        <SolidColorBrush x:Key="BorderBrushDark" Color="#2C2C2F"/>
+        <SolidColorBrush x:Key="TextBrush" Color="#F4F4F5"/>
+        <SolidColorBrush x:Key="MutedBrush" Color="#8E8E93"/>
+    </Window.Resources>
+
+    <Window.Styles>
+        <!-- ===== Typography ===== -->
+        <Style Selector="TextBlock">
+            <Setter Property="Foreground" Value="#F4F4F5"/>
+        </Style>
+        <Style Selector="TextBlock.h1">
+            <Setter Property="FontSize" Value="28"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style Selector="TextBlock.h2">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="#8E8E93"/>
+        </Style>
+        <Style Selector="TextBlock.eyebrow">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="#F05454"/>
+        </Style>
+        <Style Selector="TextBlock.value">
+            <Setter Property="FontSize" Value="28"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+
+        <!-- ===== Cards ===== -->
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="#222224"/>
+            <Setter Property="CornerRadius" Value="18"/>
+            <Setter Property="Padding" Value="24"/>
+            <Setter Property="BorderBrush" Value="#2C2C2F"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style Selector="Border.divider">
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Background" Value="#2C2C2F"/>
+        </Style>
+
+        <!-- ===== Buttons ===== -->
+        <Style Selector="Button">
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="18,11"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="#2A2A2D"/>
+            <Setter Property="Foreground" Value="#F4F4F5"/>
+        </Style>
+        <Style Selector="Button.accent">
+            <Setter Property="Background" Value="#F05454"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button.accent:pointerover">
+            <Setter Property="Background" Value="#FF6B6B"/>
+        </Style>
+        <Style Selector="Button.ghost">
+            <Setter Property="Background" Value="#2A2A2D"/>
+            <Setter Property="Foreground" Value="#F4F4F5"/>
+        </Style>
+        <Style Selector="Button.ghost:pointerover">
+            <Setter Property="Background" Value="#34343A"/>
+        </Style>
+        <Style Selector="Button.danger">
+            <Setter Property="Background" Value="#3A1F22"/>
+            <Setter Property="Foreground" Value="#F87171"/>
+        </Style>
+        <Style Selector="Button.danger:pointerover">
+            <Setter Property="Background" Value="#4A2529"/>
+        </Style>
+
+        <!-- ===== Icon rail navigation ===== -->
+        <Style Selector="Button.nav">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#8E8E93"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Width" Value="64"/>
+            <Setter Property="Padding" Value="6,10"/>
+            <Setter Property="CornerRadius" Value="14"/>
+        </Style>
+        <Style Selector="Button.nav:pointerover">
+            <Setter Property="Background" Value="#2A2A2D"/>
+            <Setter Property="Foreground" Value="#F4F4F5"/>
+        </Style>
+        <Style Selector="Button.nav.active">
+            <Setter Property="Background" Value="#F05454"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button.nav TextBlock.navLabel">
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <!-- ===== Inputs ===== -->
+        <Style Selector="TextBox">
+            <Setter Property="Background" Value="#1A1A1C"/>
+            <Setter Property="Foreground" Value="#F4F4F5"/>
+            <Setter Property="BorderBrush" Value="#323236"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="13,10"/>
+        </Style>
+        <Style Selector="TextBox.f">
+            <Setter Property="Width" Value="190"/>
+            <Setter Property="Margin" Value="0,0,12,12"/>
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="Background" Value="#1A1A1C"/>
+            <Setter Property="Foreground" Value="#F4F4F5"/>
+            <Setter Property="BorderBrush" Value="#323236"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="13,8"/>
+        </Style>
+        <Style Selector="ComboBox.f">
+            <Setter Property="Width" Value="230"/>
+            <Setter Property="Margin" Value="0,0,12,12"/>
+        </Style>
+
+        <!-- ===== Tables ===== -->
+        <Style Selector="DataGrid">
+            <Setter Property="Background" Value="#222224"/>
+            <Setter Property="Foreground" Value="#E5E7EB"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="#2C2C2F"/>
+            <Setter Property="RowBackground" Value="#222224"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style Selector="DataGridColumnHeader">
+            <Setter Property="Background" Value="#1A1A1C"/>
+            <Setter Property="Foreground" Value="#8E8E93"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+    </Window.Styles>
+
+    <Grid ColumnDefinitions="96,*">
+
+        <!-- ================= ICON RAIL ================= -->
+        <Border Grid.Column="0" Background="#1C1C1E" BorderBrush="#2C2C2F" BorderThickness="0,0,1,0">
+            <Grid RowDefinitions="Auto,*,Auto">
+
+                <!-- Logo -->
+                <Border Grid.Row="0" Width="44" Height="44" CornerRadius="14" Background="#F05454" Margin="0,24,0,20"
+                        HorizontalAlignment="Center">
+                    <TextBlock Text="⚡" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White"/>
+                </Border>
+
+                <!-- Navigation -->
+                <ScrollViewer Grid.Row="1">
+                    <StackPanel x:Name="NavPanel" Spacing="8">
+                        <Button Classes="nav" Tag="Dashboard" Click="Nav_Click" ToolTip.Tip="Dashboard">
+                            <StackPanel Spacing="3" HorizontalAlignment="Center">
+                                <TextBlock Text="⌂" FontSize="18" HorizontalAlignment="Center"/>
+                                <TextBlock Classes="navLabel" Text="Home" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="nav" Tag="Products" Click="Nav_Click" ToolTip.Tip="Products">
+                            <StackPanel Spacing="3" HorizontalAlignment="Center">
+                                <TextBlock Text="▣" FontSize="18" HorizontalAlignment="Center"/>
+                                <TextBlock Classes="navLabel" Text="Products" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="nav" Tag="Sales" Click="Nav_Click" ToolTip.Tip="Sales">
+                            <StackPanel Spacing="3" HorizontalAlignment="Center">
+                                <TextBlock Text="◎" FontSize="18" HorizontalAlignment="Center"/>
+                                <TextBlock Classes="navLabel" Text="Sales" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="nav" Tag="Purchases" Click="Nav_Click" ToolTip.Tip="Purchases">
+                            <StackPanel Spacing="3" HorizontalAlignment="Center">
+                                <TextBlock Text="⇣" FontSize="18" HorizontalAlignment="Center"/>
+                                <TextBlock Classes="navLabel" Text="Buy" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="nav" Tag="Repairs" Click="Nav_Click" ToolTip.Tip="Repairs">
+                            <StackPanel Spacing="3" HorizontalAlignment="Center">
+                                <TextBlock Text="✚" FontSize="18" HorizontalAlignment="Center"/>
+                                <TextBlock Classes="navLabel" Text="Repairs" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="nav" Tag="Customers" Click="Nav_Click" ToolTip.Tip="Customers">
+                            <StackPanel Spacing="3" HorizontalAlignment="Center">
+                                <TextBlock Text="♙" FontSize="18" HorizontalAlignment="Center"/>
+                                <TextBlock Classes="navLabel" Text="Clients" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="nav" Tag="Suppliers" Click="Nav_Click" ToolTip.Tip="Suppliers">
+                            <StackPanel Spacing="3" HorizontalAlignment="Center">
+                                <TextBlock Text="♧" FontSize="18" HorizontalAlignment="Center"/>
+                                <TextBlock Classes="navLabel" Text="Suppliers" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="nav" Tag="Reports" Click="Nav_Click" ToolTip.Tip="Reports">
+                            <StackPanel Spacing="3" HorizontalAlignment="Center">
+                                <TextBlock Text="▤" FontSize="18" HorizontalAlignment="Center"/>
+                                <TextBlock Classes="navLabel" Text="Reports" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="nav" Tag="Settings" Click="Nav_Click" ToolTip.Tip="Settings">
+                            <StackPanel Spacing="3" HorizontalAlignment="Center">
+                                <TextBlock Text="⚙" FontSize="18" HorizontalAlignment="Center"/>
+                                <TextBlock Classes="navLabel" Text="Settings" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Avatar -->
+                <Border Grid.Row="2" Width="40" Height="40" CornerRadius="20" Background="#2A2A2D" Margin="0,16,0,24"
+                        HorizontalAlignment="Center">
+                    <TextBlock Text="A" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- ================= MAIN CONTENT ================= -->
+        <ScrollViewer Grid.Column="1">
+            <StackPanel Margin="36,30" Spacing="26">
+
+                <!-- HEADER -->
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="4">
+                        <TextBlock x:Name="StoreTitle" Classes="eyebrow" Text="ElectroStore"/>
+                        <TextBlock x:Name="PageTitle" Classes="h1" Text="Dashboard"/>
+                        <TextBlock x:Name="PageSubtitle" Classes="muted" FontSize="14" Text="Welcome to ElectroStore Management System"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                        <TextBox Width="260" Watermark="Search..." CornerRadius="20" Padding="16,10"/>
+                        <Border Width="42" Height="42" CornerRadius="21" Background="#F05454">
+                            <TextBlock Text="A" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <!-- STATUS MESSAGE -->
+                <Border x:Name="StatusBar" IsVisible="False" CornerRadius="12" Padding="16,12" Background="#14532D">
+                    <TextBlock x:Name="StatusText" Foreground="#BBF7D0" FontWeight="Medium"/>
+                </Border>
+
+                <!-- ================= DASHBOARD ================= -->
+                <StackPanel x:Name="PageDashboard" Spacing="24">
+
+                    <Grid ColumnDefinitions="*,*,*,*">
+                        <Border Classes="card" Margin="0,0,16,0">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Classes="muted" Text="Total sales"/>
+                                    <Border Grid.Column="1" Width="32" Height="32" CornerRadius="16" Background="#3A2226">
+                                        <TextBlock Text="◎" Foreground="#F05454" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                </Grid>
+                                <TextBlock x:Name="StatSales" Classes="value" Text="Rs. 0"/>
+                                <TextBlock Classes="muted" Text="All completed sales"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card" Grid.Column="1" Margin="0,0,16,0">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Classes="muted" Text="Products"/>
+                                    <Border Grid.Column="1" Width="32" Height="32" CornerRadius="16" Background="#2A2A2D">
+                                        <TextBlock Text="▣" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                </Grid>
+                                <TextBlock x:Name="StatProducts" Classes="value" Text="0"/>
+                                <TextBlock Classes="muted" Text="Items in stock"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card" Grid.Column="2" Margin="0,0,16,0">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Classes="muted" Text="Pending repairs"/>
+                                    <Border Grid.Column="1" Width="32" Height="32" CornerRadius="16" Background="#2A2A2D">
+                                        <TextBlock Text="✚" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                </Grid>
+                                <TextBlock x:Name="StatRepairs" Classes="value" Text="0"/>
+                                <TextBlock Classes="muted" Text="Awaiting completion"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card" Grid.Column="3">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Classes="muted" Text="Purchases"/>
+                                    <Border Grid.Column="1" Width="32" Height="32" CornerRadius="16" Background="#2A2A2D">
+                                        <TextBlock Text="⇣" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                </Grid>
+                                <TextBlock x:Name="StatPurchases" Classes="value" Text="Rs. 0"/>
+                                <TextBlock Classes="muted" Text="Stock bought from suppliers"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,300">
+                        <Border Classes="card" Margin="0,0,16,0">
+                            <StackPanel Spacing="16">
+                                <TextBlock Classes="h2" Text="Recent repair requests"/>
+                                <Grid ColumnDefinitions="*,*,*,*">
+                                    <TextBlock Classes="eyebrow" Foreground="#8E8E93" Text="CUSTOMER"/>
+                                    <TextBlock Classes="eyebrow" Foreground="#8E8E93" Grid.Column="1" Text="APPLIANCE"/>
+                                    <TextBlock Classes="eyebrow" Foreground="#8E8E93" Grid.Column="2" Text="ISSUE"/>
+                                    <TextBlock Classes="eyebrow" Foreground="#8E8E93" Grid.Column="3" Text="STATUS"/>
+                                </Grid>
+                                <Border Classes="divider"/>
+                                <ItemsControl x:Name="RecentList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Spacing="12" Margin="0,4,0,8">
+                                                <Grid ColumnDefinitions="*,*,*,*">
+                                                    <TextBlock Text="{Binding CustomerName}" FontWeight="Medium"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Appliance}" Foreground="#C7C7CC"/>
+                                                    <TextBlock Grid.Column="2" Text="{Binding Fault}" Foreground="#C7C7CC"/>
+                                                    <TextBlock Grid.Column="3" Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontWeight="SemiBold"/>
+                                                </Grid>
+                                                <Border Classes="divider"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Classes="card" Grid.Column="1">
+                            <StackPanel Spacing="12">
+                                <TextBlock Classes="h2" Text="Quick actions"/>
+                                <Button Classes="accent" Tag="Products" Click="Nav_Click" HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center" Padding="18,14" Content="+  Add product"/>
+                                <Button Classes="ghost" Tag="Sales" Click="Nav_Click" HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center" Padding="18,14" Content="+  New sale"/>
+                                <Button Classes="ghost" Tag="Repairs" Click="Nav_Click" HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center" Padding="18,14" Content="+  New repair"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Border Classes="card">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="6" VerticalAlignment="Center">
+                                <TextBlock Classes="h2" Text="Ready for the next customer?"/>
+                                <TextBlock Classes="muted" Text="Create an invoice, record a repair, or restock from a supplier."/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Classes="accent" Tag="Sales" Click="Nav_Click"
+                                    Content="Start a sale" Padding="26,14"/>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- ================= PRODUCTS ================= -->
+                <StackPanel x:Name="PageProducts" Spacing="22" IsVisible="False">
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="h2" Text="Add / edit product"/>
+                            <TextBlock Classes="muted" Text="Click a row in the table to load it here, then press Update."/>
+                            <WrapPanel Margin="0,10,0,0">
+                                <TextBox x:Name="ProdSku" Classes="f" Watermark="SKU (unique)"/>
+                                <TextBox x:Name="ProdName" Classes="f" Width="240" Watermark="Product name"/>
+                                <ComboBox x:Name="ProdCategory" Classes="f" Width="170" PlaceholderText="Category"/>
+                                <TextBox x:Name="ProdPrice" Classes="f" Width="130" Watermark="Price (PKR)"/>
+                                <TextBox x:Name="ProdStock" Classes="f" Width="110" Watermark="Stock"/>
+                                <TextBox x:Name="ProdWarranty" Classes="f" Width="150" Watermark="Warranty (0-36 mo)"/>
+                            </WrapPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Button Classes="accent" Content="+  Add product" Click="AddProduct_Click"/>
+                                <Button Classes="ghost" Content="Update selected" Click="UpdateProduct_Click"/>
+                                <Button Classes="danger" Content="Delete selected" Click="DeleteProduct_Click"/>
+                                <Button Classes="ghost" Content="Clear form" Click="ClearProduct_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="16">
+                            <TextBox x:Name="ProdSearch" Width="340" HorizontalAlignment="Left" Watermark="Search by name or SKU"
+                                     TextChanged="ProdSearch_TextChanged"/>
+                            <DataGrid x:Name="ProductsGrid" Height="360" AutoGenerateColumns="False" IsReadOnly="True"
+                                      SelectionChanged="ProductsGrid_SelectionChanged">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="70"/>
+                                    <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="140"/>
+                                    <DataGridTextColumn Header="Product" Binding="{Binding Name}" Width="*"/>
+                                    <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="110"/>
+                                    <DataGridTextColumn Header="Price (Rs.)" Binding="{Binding Price, StringFormat=N2}" Width="110"/>
+                                    <DataGridTextColumn Header="Stock" Binding="{Binding Stock}" Width="80"/>
+                                    <DataGridTextColumn Header="Warranty (mo)" Binding="{Binding WarrantyMonths}" Width="120"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ================= SALES ================= -->
+                <StackPanel x:Name="PageSales" Spacing="22" IsVisible="False">
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="h2" Text="New sale"/>
+                            <WrapPanel Margin="0,10,0,0">
+                                <ComboBox x:Name="SaleCustomer" Classes="f" PlaceholderText="Customer"/>
+                                <ComboBox x:Name="SalePayment" Classes="f" Width="150" PlaceholderText="Payment"/>
+                            </WrapPanel>
+                            <WrapPanel>
+                                <ComboBox x:Name="SaleProduct" Classes="f" Width="330" PlaceholderText="Product"/>
+                                <TextBox x:Name="SaleQty" Classes="f" Width="100" Watermark="Quantity" Text="1"/>
+                                <Button Classes="ghost" Content="Add to cart" Click="AddToCart_Click" Margin="0,0,12,12"/>
+                                <Button Classes="ghost" Content="Remove selected" Click="RemoveCartLine_Click" Margin="0,0,12,12"/>
+                            </WrapPanel>
+                            <DataGrid x:Name="CartGrid" Height="170" AutoGenerateColumns="False" IsReadOnly="True">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*"/>
+                                    <DataGridTextColumn Header="Qty" Binding="{Binding Quantity}" Width="80"/>
+                                    <DataGridTextColumn Header="Unit price" Binding="{Binding UnitPrice, StringFormat=N2}" Width="120"/>
+                                    <DataGridTextColumn Header="Line total" Binding="{Binding LineTotal, StringFormat=N2}" Width="130"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <Grid ColumnDefinitions="*,Auto" Margin="0,10,0,0">
+                                <TextBlock x:Name="CartTotal" Classes="h2" Text="Total: Rs. 0" VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Classes="accent" Content="Save sale" Click="SaveSale_Click" Padding="30,13"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="16">
+                            <TextBlock Classes="h2" Text="Sales history"/>
+                            <DataGrid x:Name="SalesGrid" Height="300" AutoGenerateColumns="False" IsReadOnly="True">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Sale #" Binding="{Binding Id}" Width="90"/>
+                                    <DataGridTextColumn Header="Date" Binding="{Binding DateText}" Width="110"/>
+                                    <DataGridTextColumn Header="Customer" Binding="{Binding CustomerName}" Width="*"/>
+                                    <DataGridTextColumn Header="Items" Binding="{Binding ItemCount}" Width="80"/>
+                                    <DataGridTextColumn Header="Payment" Binding="{Binding PaymentMethod}" Width="100"/>
+                                    <DataGridTextColumn Header="Total (Rs.)" Binding="{Binding Total, StringFormat=N2}" Width="130"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ================= PURCHASES ================= -->
+                <StackPanel x:Name="PagePurchases" Spacing="22" IsVisible="False">
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="h2" Text="Record a purchase (adds stock)"/>
+                            <WrapPanel Margin="0,10,0,0">
+                                <ComboBox x:Name="PurSupplier" Classes="f" PlaceholderText="Supplier"/>
+                                <ComboBox x:Name="PurProduct" Classes="f" Width="330" PlaceholderText="Product"/>
+                                <TextBox x:Name="PurQty" Classes="f" Width="100" Watermark="Quantity"/>
+                                <TextBox x:Name="PurCost" Classes="f" Width="140" Watermark="Unit cost (PKR)"/>
+                            </WrapPanel>
+                            <Button Classes="accent" HorizontalAlignment="Left" Content="+  Save purchase" Click="AddPurchase_Click"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <DataGrid x:Name="PurchasesGrid" Height="360" AutoGenerateColumns="False" IsReadOnly="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="#" Binding="{Binding Id}" Width="60"/>
+                                <DataGridTextColumn Header="Date" Binding="{Binding DateText}" Width="110"/>
+                                <DataGridTextColumn Header="Supplier" Binding="{Binding SupplierName}" Width="*"/>
+                                <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*"/>
+                                <DataGridTextColumn Header="Qty" Binding="{Binding Quantity}" Width="80"/>
+                                <DataGridTextColumn Header="Unit cost" Binding="{Binding UnitCost, StringFormat=N2}" Width="110"/>
+                                <DataGridTextColumn Header="Total" Binding="{Binding Total, StringFormat=N2}" Width="120"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </StackPanel>
+
+                <!-- ================= REPAIRS ================= -->
+                <StackPanel x:Name="PageRepairs" Spacing="22" IsVisible="False">
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="h2" Text="New repair order"/>
+                            <WrapPanel Margin="0,10,0,0">
+                                <ComboBox x:Name="RepCustomer" Classes="f" PlaceholderText="Customer"/>
+                                <ComboBox x:Name="RepTechnician" Classes="f" Width="200" PlaceholderText="Technician"/>
+                                <TextBox x:Name="RepAppliance" Classes="f" Width="200" Watermark="Appliance (e.g. Ceiling Fan)"/>
+                                <TextBox x:Name="RepFault" Classes="f" Width="260" Watermark="Fault description"/>
+                            </WrapPanel>
+                            <Button Classes="accent" HorizontalAlignment="Left" Content="+  Register repair" Click="AddRepair_Click"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="h2" Text="Update selected repair"/>
+                            <WrapPanel Margin="0,10,0,0">
+                                <ComboBox x:Name="RepStatus" Classes="f" Width="170" PlaceholderText="Status"/>
+                                <TextBox x:Name="RepCharge" Classes="f" Width="150" Watermark="Charge (PKR)"/>
+                                <ComboBox x:Name="RepAssign" Classes="f" Width="200" PlaceholderText="Assign technician"/>
+                            </WrapPanel>
+                            <Button Classes="ghost" HorizontalAlignment="Left" Content="Update repair" Click="UpdateRepair_Click"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <DataGrid x:Name="RepairsGrid" Height="360" AutoGenerateColumns="False" IsReadOnly="True"
+                                  SelectionChanged="RepairsGrid_SelectionChanged">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="#" Binding="{Binding Id}" Width="70"/>
+                                <DataGridTextColumn Header="Customer" Binding="{Binding CustomerName}" Width="*"/>
+                                <DataGridTextColumn Header="Appliance" Binding="{Binding Appliance}" Width="*"/>
+                                <DataGridTextColumn Header="Fault" Binding="{Binding Fault}" Width="*"/>
+                                <DataGridTextColumn Header="Technician" Binding="{Binding TechnicianName}" Width="120"/>
+                                <DataGridTextColumn Header="Received" Binding="{Binding ReceivedText}" Width="100"/>
+                                <DataGridTextColumn Header="Completed" Binding="{Binding CompletedText}" Width="100"/>
+                                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="100"/>
+                                <DataGridTextColumn Header="Charge" Binding="{Binding Charge, StringFormat=N2}" Width="100"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </StackPanel>
+
+                <!-- ================= CUSTOMERS ================= -->
+                <StackPanel x:Name="PageCustomers" Spacing="22" IsVisible="False">
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="h2" Text="Add customer"/>
+                            <WrapPanel Margin="0,10,0,0">
+                                <TextBox x:Name="CusName" Classes="f" Watermark="Full name"/>
+                                <TextBox x:Name="CusPhone" Classes="f" Watermark="Phone (03XXXXXXXXX)"/>
+                                <TextBox x:Name="CusEmail" Classes="f" Width="220" Watermark="Email (optional)"/>
+                                <TextBox x:Name="CusStreet" Classes="f" Watermark="Street"/>
+                                <TextBox x:Name="CusArea" Classes="f" Watermark="Area"/>
+                                <TextBox x:Name="CusCity" Classes="f" Watermark="City"/>
+                            </WrapPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Button Classes="accent" Content="+  Add customer" Click="AddCustomer_Click"/>
+                                <Button Classes="danger" Content="Delete selected" Click="DeleteCustomer_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="16">
+                            <TextBox x:Name="CusSearch" Width="340" HorizontalAlignment="Left" Watermark="Search name, phone or area"
+                                     TextChanged="CusSearch_TextChanged"/>
+                            <DataGrid x:Name="CustomersGrid" Height="340" AutoGenerateColumns="False" IsReadOnly="True">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="60"/>
+                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*"/>
+                                    <DataGridTextColumn Header="Phone" Binding="{Binding Phone}" Width="130"/>
+                                    <DataGridTextColumn Header="Email" Binding="{Binding Email}" Width="*"/>
+                                    <DataGridTextColumn Header="Street" Binding="{Binding Street}" Width="130"/>
+                                    <DataGridTextColumn Header="Area" Binding="{Binding Area}" Width="110"/>
+                                    <DataGridTextColumn Header="City" Binding="{Binding City}" Width="90"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ================= SUPPLIERS ================= -->
+                <StackPanel x:Name="PageSuppliers" Spacing="22" IsVisible="False">
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="h2" Text="Add supplier"/>
+                            <WrapPanel Margin="0,10,0,0">
+                                <TextBox x:Name="SupName" Classes="f" Width="260" Watermark="Supplier name"/>
+                                <TextBox x:Name="SupPhone" Classes="f" Watermark="Phone"/>
+                                <TextBox x:Name="SupCity" Classes="f" Watermark="City"/>
+                            </WrapPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Button Classes="accent" Content="+  Add supplier" Click="AddSupplier_Click"/>
+                                <Button Classes="danger" Content="Delete selected" Click="DeleteSupplier_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <DataGrid x:Name="SuppliersGrid" Height="320" AutoGenerateColumns="False" IsReadOnly="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="60"/>
+                                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*"/>
+                                <DataGridTextColumn Header="Phone" Binding="{Binding Phone}" Width="150"/>
+                                <DataGridTextColumn Header="City" Binding="{Binding City}" Width="150"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </StackPanel>
+
+                <!-- ================= REPORTS ================= -->
+                <StackPanel x:Name="PageReports" Spacing="22" IsVisible="False">
+                    <Border Classes="card">
+                        <StackPanel Spacing="16">
+                            <TextBlock Classes="h2" Text="Sales per product"/>
+                            <DataGrid x:Name="ProductReportGrid" Height="220" AutoGenerateColumns="False" IsReadOnly="True">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*"/>
+                                    <DataGridTextColumn Header="Units sold" Binding="{Binding UnitsSold}" Width="120"/>
+                                    <DataGridTextColumn Header="Revenue (Rs.)" Binding="{Binding Revenue, StringFormat=N2}" Width="160"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="16">
+                            <TextBlock Classes="h2" Text="Technician workload"/>
+                            <DataGrid x:Name="TechReportGrid" Height="180" AutoGenerateColumns="False" IsReadOnly="True">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Technician" Binding="{Binding Technician}" Width="*"/>
+                                    <DataGridTextColumn Header="Total jobs" Binding="{Binding TotalJobs}" Width="120"/>
+                                    <DataGridTextColumn Header="Open jobs" Binding="{Binding OpenJobs}" Width="120"/>
+                                    <DataGridTextColumn Header="Repair revenue (Rs.)" Binding="{Binding Revenue, StringFormat=N2}" Width="180"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ================= SETTINGS ================= -->
+                <StackPanel x:Name="PageSettings" Spacing="22" IsVisible="False">
+                    <Border Classes="card">
+                        <StackPanel Spacing="14">
+                            <TextBlock Classes="h2" Text="Store settings"/>
+                            <TextBox x:Name="SetStoreName" Width="340" HorizontalAlignment="Left" Watermark="Store name"/>
+                            <Button Classes="accent" HorizontalAlignment="Left" Content="Save settings" Click="SaveSettings_Click"/>
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Database connection: set DataService.ConnectionString in Services/DataService.cs."/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>
