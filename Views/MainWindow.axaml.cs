@@ -1,8 +1,10 @@
-using Avalonia.Media;
+// Views/MainWindow.axaml.cs
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media;
+using DatabaseApp;
 using DatabaseApp.Models;
 using DatabaseApp.Services;
 
@@ -10,10 +12,11 @@ namespace DatabaseApp.Views;
 
 public partial class MainWindow : Window
 {
-
+    // The ONLY object that talks to data. Every SQL call lives inside DataService.
     private readonly DataService _db = new();
     private readonly ObservableCollection<CartLine> _cart = new();
     private readonly Dictionary<string, (Control page, string title, string subtitle)> _pages;
+    private readonly string[] _ownerOnly = { "Purchases", "Suppliers", "Reports", "Users", "Settings" };
     private bool _ready;
 
     public MainWindow()
@@ -30,6 +33,7 @@ public partial class MainWindow : Window
             ["Customers"] = (PageCustomers, "Customers", "Customer contact details"),
             ["Suppliers"] = (PageSuppliers, "Suppliers", "People you buy stock from"),
             ["Reports"]   = (PageReports,   "Reports",   "Sales and technician summaries"),
+            ["Users"]     = (PageUsers,     "Staff",     "Add employees and control who can sign in"),
             ["Settings"]  = (PageSettings,  "Settings",  "Store and application settings"),
         };
 
@@ -39,12 +43,44 @@ public partial class MainWindow : Window
         RepStatus.ItemsSource = Lookups.RepairStatuses;
         CartGrid.ItemsSource = _cart;
 
+        ApplyRole();
         ApplyStoreName();
         _ready = true;
         ShowPage("Dashboard");
     }
 
-    // ============================== NAVIGATION ==============================
+    // ============================== role and sign-out ==============================
+    private void ApplyRole()
+    {
+        var user = Session.User;
+        var initial = string.IsNullOrWhiteSpace(user?.DisplayName) ? "?" : user!.DisplayName.Substring(0, 1).ToUpperInvariant();
+        AvatarText.Text = initial;
+        RailAvatarText.Text = initial;
+
+        bool owner = Session.IsOwner;
+
+        // employees do not see owner-only pages
+        foreach (var b in NavPanel.Children.OfType<Button>())
+        {
+            var tag = b.Tag as string;
+            b.IsVisible = owner || !_ownerOnly.Contains(tag);
+        }
+
+        // employees can view products and customers but not change or delete them
+        PurchasesCard.IsVisible = owner;
+        ProdAddBtn.IsEnabled = owner;
+        ProdUpdateBtn.IsEnabled = owner;
+        ProdDeleteBtn.IsEnabled = owner;
+        CusDeleteBtn.IsEnabled = owner;
+    }
+
+    private void Logout_Click(object? s, RoutedEventArgs e)
+    {
+        Session.User = null;
+        WindowHost.SwitchTo(new LoginWindow(), this);
+    }
+
+    // ============================== navigation ==============================
     private void Nav_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is Button b && b.Tag is string name) ShowPage(name);
@@ -52,14 +88,15 @@ public partial class MainWindow : Window
 
     private void ShowPage(string name)
     {
+        if (!Session.IsOwner && _ownerOnly.Contains(name)) name = "Dashboard";
+
         foreach (var kv in _pages) kv.Value.page.IsVisible = kv.Key == name;
         PageTitle.Text = _pages[name].title;
         PageSubtitle.Text = _pages[name].subtitle;
         StatusBar.IsVisible = false;
 
-        // highlight the active nav button via the "active" class (styled in XAML)
         foreach (var b in NavPanel.Children.OfType<Button>())
-            b.Classes.Set("active", (b.Tag as string) == name);
+            b.Background = (b.Tag as string) == name ? Brush.Parse("#334566") : Brushes.Transparent;
 
         switch (name)
         {
@@ -71,44 +108,44 @@ public partial class MainWindow : Window
             case "Customers": RefreshCustomers(); break;
             case "Suppliers": RefreshSuppliers(); break;
             case "Reports":   RefreshReports(); break;
+            case "Users":     RefreshUsers(); break;
             case "Settings":  SetStoreName.Text = _db.GetSetting("StoreName", "ElectroStore"); break;
         }
     }
 
-    // ============================== REFRESH ==============================
+    // ============================== refresh helpers ==============================
     private void RefreshDashboard()
     {
-        var s = _db.GetDashboardStats();                                      // ✏️ SQL: DataService.GetDashboardStats
-        StatSales.Text     = $"Rs. {s.TotalSales:N0}";
-        StatProducts.Text  = s.StockItems.ToString("N0");
-        StatRepairs.Text   = s.PendingRepairs.ToString("00");
+        var s = _db.GetDashboardStats();
+        StatSales.Text = $"Rs. {s.TotalSales:N0}";
+        StatProducts.Text = s.StockItems.ToString("N0");
+        StatRepairs.Text = s.PendingRepairs.ToString("00");
         StatPurchases.Text = $"Rs. {s.PurchasesTotal:N0}";
-        RecentList.ItemsSource = _db.GetRecentRepairs(5);                     // ✏️ SQL: DataService.GetRecentRepairs
+        RecentList.ItemsSource = _db.GetRecentRepairs(5);
     }
-
-    private void RefreshProducts()  => ProductsGrid.ItemsSource  = _db.GetProducts(ProdSearch.Text);   // ✏️ SQL
-    private void RefreshSales()     => SalesGrid.ItemsSource     = _db.GetSales();                      // ✏️ SQL
-    private void RefreshPurchases() => PurchasesGrid.ItemsSource = _db.GetPurchases();                  // ✏️ SQL
-    private void RefreshRepairs()   => RepairsGrid.ItemsSource   = _db.GetRepairs();                    // ✏️ SQL
-    private void RefreshCustomers() => CustomersGrid.ItemsSource = _db.GetCustomers(CusSearch.Text);    // ✏️ SQL
-    private void RefreshSuppliers() => SuppliersGrid.ItemsSource = _db.GetSuppliers();                  // ✏️ SQL
-
+    private void RefreshProducts()  => ProductsGrid.ItemsSource = _db.GetProducts(ProdSearch.Text);
+    private void RefreshSales()     => SalesGrid.ItemsSource = _db.GetSales();
+    private void RefreshPurchases() => PurchasesGrid.ItemsSource = _db.GetPurchases();
+    private void RefreshRepairs()   => RepairsGrid.ItemsSource = _db.GetRepairs();
+    private void RefreshCustomers() => CustomersGrid.ItemsSource = _db.GetCustomers(CusSearch.Text);
+    private void RefreshSuppliers() => SuppliersGrid.ItemsSource = _db.GetSuppliers();
+    private void RefreshUsers()     => UsersGrid.ItemsSource = _db.GetUsers();
     private void RefreshReports()
     {
-        ProductReportGrid.ItemsSource = _db.GetProductSalesReport();                                     // ✏️ SQL
-        TechReportGrid.ItemsSource    = _db.GetTechnicianReport();                                       // ✏️ SQL
+        ProductReportGrid.ItemsSource = _db.GetProductSalesReport();
+        TechReportGrid.ItemsSource = _db.GetTechnicianReport();
     }
 
     // fills every drop-down from the database
     private void LoadLookups()
     {
-        SaleCustomer.ItemsSource = _db.GetCustomers(null);                                               // ✏️ SQL
-        SaleProduct.ItemsSource  = _db.GetProducts(null);                                                // ✏️ SQL
-        PurSupplier.ItemsSource  = _db.GetSuppliers();                                                   // ✏️ SQL
-        PurProduct.ItemsSource   = _db.GetProducts(null);                                                // ✏️ SQL
-        RepCustomer.ItemsSource  = _db.GetCustomers(null);                                               // ✏️ SQL
+        SaleCustomer.ItemsSource = _db.GetCustomers(null);
+        SaleProduct.ItemsSource = _db.GetProducts(null);
+        PurSupplier.ItemsSource = _db.GetSuppliers();
+        PurProduct.ItemsSource = _db.GetProducts(null);
+        RepCustomer.ItemsSource = _db.GetCustomers(null);
 
-        var techs = _db.GetTechnicians();                                                                // ✏️ SQL
+        var techs = _db.GetTechnicians();
         var withNone = new List<Technician> { new() { Id = 0, Name = "(Unassigned)" } };
         withNone.AddRange(techs);
         RepTechnician.ItemsSource = withNone;
@@ -118,12 +155,12 @@ public partial class MainWindow : Window
 
     private void ApplyStoreName()
     {
-        var name = _db.GetSetting("StoreName", "ElectroStore");                                          // ✏️ SQL
-        StoreTitle.Text = name;
+        var name = _db.GetSetting("StoreName", "ElectroStore");
+        StoreTitle.Text = "⚡ " + name;
         Title = name + " Management System";
     }
 
-    // ============================== MESSAGES & PARSING ==============================
+    // ============================== messages and parsing ==============================
     private void Notify(string? error, string success)
     {
         var ok = error == null;
@@ -132,12 +169,10 @@ public partial class MainWindow : Window
         StatusText.Text = ok ? success : error;
         StatusBar.IsVisible = true;
     }
-
     private void Fail(string message) => Notify(message, "");
 
     private static bool TryMoney(string? s, out decimal v) =>
         decimal.TryParse(s?.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out v);
-
     private static bool TryInt(string? s, out int v) =>
         int.TryParse(s?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out v);
 
@@ -146,7 +181,7 @@ public partial class MainWindow : Window
     {
         p = new Product();
         if (!TryMoney(ProdPrice.Text, out var price)) { Fail("Price must be a number."); return false; }
-        if (!TryInt(ProdStock.Text, out var stock))   { Fail("Stock must be a whole number."); return false; }
+        if (!TryInt(ProdStock.Text, out var stock)) { Fail("Stock must be a whole number."); return false; }
         if (!TryInt(string.IsNullOrWhiteSpace(ProdWarranty.Text) ? "0" : ProdWarranty.Text, out var war))
         { Fail("Warranty must be a whole number."); return false; }
 
@@ -163,7 +198,7 @@ public partial class MainWindow : Window
     private void AddProduct_Click(object? s, RoutedEventArgs e)
     {
         if (!ReadProductForm(out var p)) return;
-        var err = _db.AddProduct(p);                                                                     // ✏️ SQL
+        var err = _db.AddProduct(p);
         Notify(err, "Product added.");
         if (err == null) { ClearProduct_Click(null, e); RefreshProducts(); }
     }
@@ -173,7 +208,7 @@ public partial class MainWindow : Window
         if (ProductsGrid.SelectedItem is not Product sel) { Fail("Select a product in the table first."); return; }
         if (!ReadProductForm(out var p)) return;
         p.Id = sel.Id;
-        var err = _db.UpdateProduct(p);                                                                  // ✏️ SQL
+        var err = _db.UpdateProduct(p);
         Notify(err, "Product updated.");
         if (err == null) RefreshProducts();
     }
@@ -181,7 +216,7 @@ public partial class MainWindow : Window
     private void DeleteProduct_Click(object? s, RoutedEventArgs e)
     {
         if (ProductsGrid.SelectedItem is not Product sel) { Fail("Select a product in the table first."); return; }
-        var err = _db.DeleteProduct(sel.Id);                                                             // ✏️ SQL
+        var err = _db.DeleteProduct(sel.Id);
         Notify(err, "Product deleted.");
         if (err == null) { ClearProduct_Click(null, e); RefreshProducts(); }
     }
@@ -197,12 +232,9 @@ public partial class MainWindow : Window
     private void ProductsGrid_SelectionChanged(object? s, SelectionChangedEventArgs e)
     {
         if (ProductsGrid.SelectedItem is not Product p) return;
-        ProdSku.Text = p.Sku;
-        ProdName.Text = p.Name;
-        ProdCategory.SelectedItem = p.Category;
+        ProdSku.Text = p.Sku; ProdName.Text = p.Name; ProdCategory.SelectedItem = p.Category;
         ProdPrice.Text = p.Price.ToString("0.##", CultureInfo.InvariantCulture);
-        ProdStock.Text = p.Stock.ToString();
-        ProdWarranty.Text = p.WarrantyMonths.ToString();
+        ProdStock.Text = p.Stock.ToString(); ProdWarranty.Text = p.WarrantyMonths.ToString();
     }
 
     // ============================== SALES ==============================
@@ -239,29 +271,25 @@ public partial class MainWindow : Window
     {
         if (SaleCustomer.SelectedItem is not Customer c) { Fail("Choose a customer."); return; }
         var pay = SalePayment.SelectedItem as string ?? "";
-        var (id, err) = _db.CreateSale(c.Id, pay, _cart.ToList());                                       // ✏️ SQL (transaction)
+        var (id, err) = _db.CreateSale(c.Id, pay, _cart.ToList());
         Notify(err, $"Sale #{id} saved.");
         if (err != null) return;
-        _cart.Clear();
-        UpdateCartTotal();
-        LoadLookups();
-        RefreshSales();
+        _cart.Clear(); UpdateCartTotal();
+        LoadLookups(); RefreshSales();
     }
 
     // ============================== PURCHASES ==============================
     private void AddPurchase_Click(object? s, RoutedEventArgs e)
     {
         if (PurSupplier.SelectedItem is not Supplier sup) { Fail("Choose a supplier."); return; }
-        if (PurProduct.SelectedItem is not Product prod)  { Fail("Choose a product."); return; }
-        if (!TryInt(PurQty.Text, out var qty))            { Fail("Quantity must be a whole number."); return; }
-        if (!TryMoney(PurCost.Text, out var cost))        { Fail("Unit cost must be a number."); return; }
-
-        var err = _db.CreatePurchase(sup.Id, prod.Id, qty, cost);                                        // ✏️ SQL (transaction)
+        if (PurProduct.SelectedItem is not Product prod) { Fail("Choose a product."); return; }
+        if (!TryInt(PurQty.Text, out var qty)) { Fail("Quantity must be a whole number."); return; }
+        if (!TryMoney(PurCost.Text, out var cost)) { Fail("Unit cost must be a number."); return; }
+        var err = _db.CreatePurchase(sup.Id, prod.Id, qty, cost);
         Notify(err, "Purchase saved and stock increased.");
         if (err != null) return;
         PurQty.Text = PurCost.Text = "";
-        LoadLookups();
-        RefreshPurchases();
+        LoadLookups(); RefreshPurchases();
     }
 
     // ============================== REPAIRS ==============================
@@ -270,8 +298,7 @@ public partial class MainWindow : Window
         if (RepCustomer.SelectedItem is not Customer c) { Fail("Choose a customer."); return; }
         var tech = RepTechnician.SelectedItem as Technician;
         int? techId = tech == null || tech.Id == 0 ? null : tech.Id;
-
-        var err = _db.AddRepair(c.Id, techId, RepAppliance.Text ?? "", RepFault.Text ?? "");             // ✏️ SQL
+        var err = _db.AddRepair(c.Id, techId, RepAppliance.Text ?? "", RepFault.Text ?? "");
         Notify(err, "Repair registered.");
         if (err != null) return;
         RepAppliance.Text = RepFault.Text = "";
@@ -288,8 +315,7 @@ public partial class MainWindow : Window
     private void UpdateRepair_Click(object? s, RoutedEventArgs e)
     {
         if (RepairsGrid.SelectedItem is not RepairOrder r) { Fail("Select a repair in the table first."); return; }
-        if (RepStatus.SelectedItem is not string status)   { Fail("Choose a status."); return; }
-
+        if (RepStatus.SelectedItem is not string status) { Fail("Choose a status."); return; }
         decimal? charge = null;
         if (!string.IsNullOrWhiteSpace(RepCharge.Text))
         {
@@ -297,8 +323,7 @@ public partial class MainWindow : Window
             charge = ch;
         }
         int? techId = (RepAssign.SelectedItem as Technician)?.Id;
-
-        var err = _db.UpdateRepair(r.Id, status, charge, techId);                                        // ✏️ SQL
+        var err = _db.UpdateRepair(r.Id, status, charge, techId);
         Notify(err, "Repair updated.");
         if (err == null) RefreshRepairs();
     }
@@ -308,14 +333,10 @@ public partial class MainWindow : Window
     {
         var c = new Customer
         {
-            Name   = CusName.Text?.Trim() ?? "",
-            Phone  = CusPhone.Text?.Trim() ?? "",
-            Email  = CusEmail.Text?.Trim() ?? "",
-            Street = CusStreet.Text?.Trim() ?? "",
-            Area   = CusArea.Text?.Trim() ?? "",
-            City   = CusCity.Text?.Trim() ?? ""
+            Name = CusName.Text?.Trim() ?? "", Phone = CusPhone.Text?.Trim() ?? "", Email = CusEmail.Text?.Trim() ?? "",
+            Street = CusStreet.Text?.Trim() ?? "", Area = CusArea.Text?.Trim() ?? "", City = CusCity.Text?.Trim() ?? ""
         };
-        var err = _db.AddCustomer(c);                                                                    // ✏️ SQL
+        var err = _db.AddCustomer(c);
         Notify(err, "Customer added.");
         if (err != null) return;
         CusName.Text = CusPhone.Text = CusEmail.Text = CusStreet.Text = CusArea.Text = CusCity.Text = "";
@@ -325,7 +346,7 @@ public partial class MainWindow : Window
     private void DeleteCustomer_Click(object? s, RoutedEventArgs e)
     {
         if (CustomersGrid.SelectedItem is not Customer c) { Fail("Select a customer in the table first."); return; }
-        var err = _db.DeleteCustomer(c.Id);                                                              // ✏️ SQL
+        var err = _db.DeleteCustomer(c.Id);
         Notify(err, "Customer deleted.");
         if (err == null) RefreshCustomers();
     }
@@ -337,10 +358,8 @@ public partial class MainWindow : Window
     {
         var err = _db.AddSupplier(new Supplier
         {
-            Name  = SupName.Text?.Trim() ?? "",
-            Phone = SupPhone.Text?.Trim() ?? "",
-            City  = SupCity.Text?.Trim() ?? ""
-        });                                                                                              // ✏️ SQL
+            Name = SupName.Text?.Trim() ?? "", Phone = SupPhone.Text?.Trim() ?? "", City = SupCity.Text?.Trim() ?? ""
+        });
         Notify(err, "Supplier added.");
         if (err != null) return;
         SupName.Text = SupPhone.Text = SupCity.Text = "";
@@ -350,9 +369,30 @@ public partial class MainWindow : Window
     private void DeleteSupplier_Click(object? s, RoutedEventArgs e)
     {
         if (SuppliersGrid.SelectedItem is not Supplier sup) { Fail("Select a supplier in the table first."); return; }
-        var err = _db.DeleteSupplier(sup.Id);                                                            // ✏️ SQL
+        var err = _db.DeleteSupplier(sup.Id);
         Notify(err, "Supplier deleted.");
         if (err == null) RefreshSuppliers();
+    }
+
+    // ============================== STAFF (owner only) ==============================
+    private void AddUser_Click(object? s, RoutedEventArgs e)
+    {
+        var err = _db.CreateUser(NewUserName.Text ?? "", NewUserPassword.Text ?? "", NewUserDisplay.Text ?? "");
+        Notify(err, "Employee account created.");
+        if (err != null) return;
+        NewUserName.Text = NewUserDisplay.Text = NewUserPassword.Text = "";
+        RefreshUsers();
+    }
+
+    private void DeactivateUser_Click(object? s, RoutedEventArgs e) => ChangeUserStatus(false);
+    private void ReactivateUser_Click(object? s, RoutedEventArgs e) => ChangeUserStatus(true);
+
+    private void ChangeUserStatus(bool active)
+    {
+        if (UsersGrid.SelectedItem is not AppUser u) { Fail("Select an account in the table first."); return; }
+        var err = _db.SetUserActive(u.Id, active);
+        Notify(err, active ? "Account reactivated." : "Account deactivated.");
+        if (err == null) RefreshUsers();
     }
 
     // ============================== SETTINGS ==============================
@@ -360,7 +400,7 @@ public partial class MainWindow : Window
     {
         var name = SetStoreName.Text?.Trim() ?? "";
         if (name.Length == 0) { Fail("Store name cannot be empty."); return; }
-        _db.SetSetting("StoreName", name);                                                               // ✏️ SQL
+        _db.SetSetting("StoreName", name);
         ApplyStoreName();
         Notify(null, "Settings saved.");
     }

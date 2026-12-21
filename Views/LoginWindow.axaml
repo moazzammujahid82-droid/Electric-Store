@@ -1,0 +1,46 @@
+<!-- Views/LoginWindow.axaml -->
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="DatabaseApp.Views.LoginWindow"
+        Title="ElectroStore - Sign in"
+        Width="420" Height="560"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        Background="#161618"
+        RequestedThemeVariant="Dark"
+        FontFamily="Segoe UI, Inter, Helvetica, Arial">
+
+    <Border Margin="32" Padding="28" CornerRadius="18" Background="#222224"
+            BorderBrush="#2C2C2F" BorderThickness="1">
+        <StackPanel Spacing="14">
+
+            <Border Width="52" Height="52" CornerRadius="16" Background="#F05454" HorizontalAlignment="Center">
+                <TextBlock Text="⚡" FontSize="24" Foreground="White"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <TextBlock Text="ElectroStore" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center"/>
+            <TextBlock Text="Sign in to continue" Foreground="#8E8E93" HorizontalAlignment="Center"/>
+
+            <Border x:Name="StatusBar" CornerRadius="10" Padding="12,10" Background="#3A1F22">
+                <TextBlock x:Name="StatusText" Foreground="#FCA5A5" TextWrapping="Wrap"
+                           Text="Not connected. Press Connect to reach the database."/>
+            </Border>
+
+            <Button x:Name="ConnectButton" Content="Connect to database" Click="Connect_Click"
+                    HorizontalAlignment="Stretch" Padding="14,12" CornerRadius="12"
+                    Background="#2A2A2D" Foreground="#F4F4F5" FontWeight="SemiBold"/>
+
+            <TextBlock Text="Username" Foreground="#8E8E93" FontSize="12" Margin="0,8,0,0"/>
+            <TextBox x:Name="UsernameBox" IsEnabled="False" Watermark="Username"
+                     CornerRadius="12" Padding="13,10" KeyDown="Field_KeyDown"/>
+
+            <TextBlock Text="Password" Foreground="#8E8E93" FontSize="12"/>
+            <TextBox x:Name="PasswordBox" IsEnabled="False" PasswordChar="•" Watermark="Password"
+                     CornerRadius="12" Padding="13,10" KeyDown="Field_KeyDown"/>
+
+            <Button x:Name="LoginButton" Content="Sign in" Click="Login_Click" IsEnabled="False"
+                    HorizontalAlignment="Stretch" Padding="14,12" CornerRadius="12"
+                    Background="#F05454" Foreground="White" FontWeight="SemiBold"/>
+        </StackPanel>
+    </Border>
+</Window>
