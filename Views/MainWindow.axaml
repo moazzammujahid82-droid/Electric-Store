@@ -1,3 +1,4 @@
+<!-- Views/MainWindow.axaml -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="DatabaseApp.Views.MainWindow"
@@ -162,13 +163,11 @@
         <Border Grid.Column="0" Background="#1C1C1E" BorderBrush="#2C2C2F" BorderThickness="0,0,1,0">
             <Grid RowDefinitions="Auto,*,Auto">
 
-                <!-- Logo -->
                 <Border Grid.Row="0" Width="44" Height="44" CornerRadius="14" Background="#F05454" Margin="0,24,0,20"
                         HorizontalAlignment="Center">
                     <TextBlock Text="⚡" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White"/>
                 </Border>
 
-                <!-- Navigation -->
                 <ScrollViewer Grid.Row="1">
                     <StackPanel x:Name="NavPanel" Spacing="8">
                         <Button Classes="nav" Tag="Dashboard" Click="Nav_Click" ToolTip.Tip="Dashboard">
@@ -219,6 +218,12 @@
                                 <TextBlock Classes="navLabel" Text="Reports" HorizontalAlignment="Center"/>
                             </StackPanel>
                         </Button>
+                        <Button Classes="nav" Tag="Users" Click="Nav_Click" ToolTip.Tip="Staff">
+                            <StackPanel Spacing="3" HorizontalAlignment="Center">
+                                <TextBlock Text="☷" FontSize="18" HorizontalAlignment="Center"/>
+                                <TextBlock Classes="navLabel" Text="Staff" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
                         <Button Classes="nav" Tag="Settings" Click="Nav_Click" ToolTip.Tip="Settings">
                             <StackPanel Spacing="3" HorizontalAlignment="Center">
                                 <TextBlock Text="⚙" FontSize="18" HorizontalAlignment="Center"/>
@@ -228,10 +233,9 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <!-- Avatar -->
                 <Border Grid.Row="2" Width="40" Height="40" CornerRadius="20" Background="#2A2A2D" Margin="0,16,0,24"
                         HorizontalAlignment="Center">
-                    <TextBlock Text="A" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="RailAvatarText" Text="A" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
             </Grid>
         </Border>
@@ -249,8 +253,10 @@
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
                         <TextBox Width="260" Watermark="Search..." CornerRadius="20" Padding="16,10"/>
+                        <Button Classes="ghost" Content="Log out" Click="Logout_Click" Padding="16,10"/>
                         <Border Width="42" Height="42" CornerRadius="21" Background="#F05454">
-                            <TextBlock Text="A" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="AvatarText" Text="A" FontWeight="Bold" Foreground="White"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                     </StackPanel>
                 </Grid>
@@ -300,7 +306,7 @@
                                 <TextBlock Classes="muted" Text="Awaiting completion"/>
                             </StackPanel>
                         </Border>
-                        <Border Classes="card" Grid.Column="3">
+                        <Border x:Name="PurchasesCard" Classes="card" Grid.Column="3">
                             <StackPanel Spacing="12">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <TextBlock Classes="muted" Text="Purchases"/>
@@ -383,9 +389,9 @@
                                 <TextBox x:Name="ProdWarranty" Classes="f" Width="150" Watermark="Warranty (0-36 mo)"/>
                             </WrapPanel>
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <Button Classes="accent" Content="+  Add product" Click="AddProduct_Click"/>
-                                <Button Classes="ghost" Content="Update selected" Click="UpdateProduct_Click"/>
-                                <Button Classes="danger" Content="Delete selected" Click="DeleteProduct_Click"/>
+                                <Button x:Name="ProdAddBtn" Classes="accent" Content="+  Add product" Click="AddProduct_Click"/>
+                                <Button x:Name="ProdUpdateBtn" Classes="ghost" Content="Update selected" Click="UpdateProduct_Click"/>
+                                <Button x:Name="ProdDeleteBtn" Classes="danger" Content="Delete selected" Click="DeleteProduct_Click"/>
                                 <Button Classes="ghost" Content="Clear form" Click="ClearProduct_Click"/>
                             </StackPanel>
                         </StackPanel>
@@ -456,7 +462,7 @@
                     </Border>
                 </StackPanel>
 
-                <!-- ================= PURCHASES ================= -->
+                <!-- ================= PURCHASES (owner) ================= -->
                 <StackPanel x:Name="PagePurchases" Spacing="22" IsVisible="False">
                     <Border Classes="card">
                         <StackPanel Spacing="10">
@@ -543,7 +549,7 @@
                             </WrapPanel>
                             <StackPanel Orientation="Horizontal" Spacing="10">
                                 <Button Classes="accent" Content="+  Add customer" Click="AddCustomer_Click"/>
-                                <Button Classes="danger" Content="Delete selected" Click="DeleteCustomer_Click"/>
+                                <Button x:Name="CusDeleteBtn" Classes="danger" Content="Delete selected" Click="DeleteCustomer_Click"/>
                             </StackPanel>
                         </StackPanel>
                     </Border>
@@ -566,7 +572,7 @@
                     </Border>
                 </StackPanel>
 
-                <!-- ================= SUPPLIERS ================= -->
+                <!-- ================= SUPPLIERS (owner) ================= -->
                 <StackPanel x:Name="PageSuppliers" Spacing="22" IsVisible="False">
                     <Border Classes="card">
                         <StackPanel Spacing="10">
@@ -594,7 +600,7 @@
                     </Border>
                 </StackPanel>
 
-                <!-- ================= REPORTS ================= -->
+                <!-- ================= REPORTS (owner) ================= -->
                 <StackPanel x:Name="PageReports" Spacing="22" IsVisible="False">
                     <Border Classes="card">
                         <StackPanel Spacing="16">
@@ -623,14 +629,46 @@
                     </Border>
                 </StackPanel>
 
-                <!-- ================= SETTINGS ================= -->
+                <!-- ================= STAFF (owner) ================= -->
+                <StackPanel x:Name="PageUsers" Spacing="22" IsVisible="False">
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="h2" Text="Add employee"/>
+                            <TextBlock Classes="muted" Text="New accounts are always employees. Only the owner manages staff."/>
+                            <WrapPanel Margin="0,10,0,0">
+                                <TextBox x:Name="NewUserName" Classes="f" Watermark="Username"/>
+                                <TextBox x:Name="NewUserDisplay" Classes="f" Width="240" Watermark="Full name"/>
+                                <TextBox x:Name="NewUserPassword" Classes="f" Width="200" Watermark="Password (min 6)" PasswordChar="•"/>
+                            </WrapPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Button Classes="accent" Content="+  Add employee" Click="AddUser_Click"/>
+                                <Button Classes="ghost" Content="Deactivate selected" Click="DeactivateUser_Click"/>
+                                <Button Classes="ghost" Content="Reactivate selected" Click="ReactivateUser_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <DataGrid x:Name="UsersGrid" Height="320" AutoGenerateColumns="False" IsReadOnly="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="60"/>
+                                <DataGridTextColumn Header="Username" Binding="{Binding Username}" Width="200"/>
+                                <DataGridTextColumn Header="Name" Binding="{Binding DisplayName}" Width="*"/>
+                                <DataGridTextColumn Header="Role" Binding="{Binding Role}" Width="120"/>
+                                <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive}" Width="90"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </StackPanel>
+
+                <!-- ================= SETTINGS (owner) ================= -->
                 <StackPanel x:Name="PageSettings" Spacing="22" IsVisible="False">
                     <Border Classes="card">
                         <StackPanel Spacing="14">
                             <TextBlock Classes="h2" Text="Store settings"/>
                             <TextBox x:Name="SetStoreName" Width="340" HorizontalAlignment="Left" Watermark="Store name"/>
                             <Button Classes="accent" HorizontalAlignment="Left" Content="Save settings" Click="SaveSettings_Click"/>
-                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Database connection: set DataService.ConnectionString in Services/DataService.cs."/>
+                            <TextBlock Classes="muted" TextWrapping="Wrap"
+                                       Text="Database: ElectroStore on localhost. The connection is set in Services/Db.cs."/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
