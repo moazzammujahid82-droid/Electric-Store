@@ -1,9 +1,12 @@
 // Views/MainWindow.axaml.cs
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using DatabaseApp;
 using DatabaseApp.Models;
 using DatabaseApp.Services;
@@ -18,6 +21,7 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, (Control page, string title, string subtitle)> _pages;
     private readonly string[] _ownerOnly = { "Purchases", "Suppliers", "Reports", "Users", "Settings" };
     private bool _ready;
+    private static readonly Customer WalkIn = new() { Id = 0, Name = "Walk-in customer", Phone = "no details saved" };
 
     public MainWindow()
     {
@@ -41,6 +45,7 @@ public partial class MainWindow : Window
         SalePayment.ItemsSource = Lookups.PaymentMethods;
         SalePayment.SelectedIndex = 0;
         RepStatus.ItemsSource = Lookups.RepairStatuses;
+        NewUserPosition.ItemsSource = Lookups.Positions;
         CartGrid.ItemsSource = _cart;
 
         ApplyRole();
@@ -134,12 +139,116 @@ public partial class MainWindow : Window
     {
         ProductReportGrid.ItemsSource = _db.GetProductSalesReport();
         TechReportGrid.ItemsSource = _db.GetTechnicianReport();
+        if (!_printersLoaded) LoadPrinters();
     }
+
+    // ============================== PDF and printing ==============================
+    private bool _printersLoaded;
+
+    private async void SavePdf_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var products = _db.GetProductSalesReport();
+            var techs = _db.GetTechnicianReport();
+            string store = _db.GetSetting("StoreName", "ElectroStore");
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Save report as PDF",
+                SuggestedFileName = $"Report-{DateTime.Today:yyyyMMdd}.pdf",
+                FileTypeChoices = new[] { new FilePickerFileType("PDF document") { Patterns = new[] { "*.pdf" } } }
+            });
+            if (file == null) return;
+            await using var stream = await file.OpenWriteAsync();
+            stream.SetLength(0);
+            await Task.Run(() => ReportPdf.Create(store, products, techs, stream));
+            Notify(null, "PDF saved.");
+        }
+        catch (Exception ex) { Fail("PDF failed: " + ex.Message); }
+    }
+
+    // makes the PDF in a temporary file and hands it to the printer
+    private async void PrintReport_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var products = _db.GetProductSalesReport();
+            var techs = _db.GetTechnicianReport();
+            string store = _db.GetSetting("StoreName", "ElectroStore");
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"report-{DateTime.Now:yyyyMMdd-HHmmss}.pdf");
+            await Task.Run(() => { using var fs = File.Create(path); ReportPdf.Create(store, products, techs, fs); });
+            string? printer = PrinterBox.SelectedIndex > 0 ? PrinterBox.SelectedItem as string : null;
+            Notify(null, "Sending to the printer...");
+            Notify(null, await Task.Run(() => SendToPrinter(path, printer)));
+        }
+        catch (Exception ex) { Fail("Printing failed: " + ex.Message); }
+    }
+
+    private static string SendToPrinter(string file, string? printer)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            using var p = Process.Start(new ProcessStartInfo(file) { Verb = "print", UseShellExecute = true, CreateNoWindow = true });
+            return "Sent to the default printer.";
+        }
+        // Linux and macOS print through CUPS with the "lp" command
+        var psi = new ProcessStartInfo("lp") { RedirectStandardError = true, RedirectStandardOutput = true, UseShellExecute = false };
+        if (printer != null) { psi.ArgumentList.Add("-d"); psi.ArgumentList.Add(printer); }
+        psi.ArgumentList.Add(file);
+        try
+        {
+            using var proc = Process.Start(psi)!;
+            string err = proc.StandardError.ReadToEnd();
+            if (!proc.WaitForExit(15000)) return "The printer did not answer in time.";
+            if (proc.ExitCode == 0) return printer == null ? "Sent to the default printer." : $"Sent to {printer}.";
+            return "Printing failed: " + err.Trim();
+        }
+        catch (Win32Exception)
+        {
+            // no print system installed: open the PDF so it can be printed from the viewer
+            Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
+            return "No print system found. The report opened in your PDF viewer; print it from there.";
+        }
+    }
+
+    private static List<string> ListPrinters()
+    {
+        var names = new List<string>();
+        if (OperatingSystem.IsWindows()) return names;
+        try
+        {
+            var psi = new ProcessStartInfo("lpstat") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+            psi.ArgumentList.Add("-e");
+            using var proc = Process.Start(psi)!;
+            string output = proc.StandardOutput.ReadToEnd();
+            proc.WaitForExit(5000);
+            names.AddRange(output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        }
+        catch (Exception) { /* CUPS is not installed: the list stays empty */ }
+        return names;
+    }
+
+    private async void LoadPrinters()
+    {
+        _printersLoaded = true;
+        var names = await Task.Run(ListPrinters);
+        var items = new List<string> { "Default printer" };
+        items.AddRange(names);
+        PrinterBox.ItemsSource = items;
+        PrinterBox.SelectedIndex = 0;
+        PrinterNote.Text = names.Count == 0
+            ? "No printers found. Print will use the default printer, or open the PDF if the system has no print service."
+            : $"{names.Count} printer(s) found. Choose one, or keep the default.";
+    }
+    private void RefreshPrinters_Click(object? sender, RoutedEventArgs e) => LoadPrinters();
 
     // fills every drop-down from the database
     private void LoadLookups()
     {
-        SaleCustomer.ItemsSource = _db.GetCustomers(null);
+        // first entry = walk-in buyer (Id 0), then the registered customers
+        var buyers = new List<Customer> { WalkIn };
+        buyers.AddRange(_db.GetCustomers(null).Where(c => c.Name != DataService.WalkInName));
+        SaleCustomer.ItemsSource = buyers;
         SaleProduct.ItemsSource = _db.GetProducts(null);
         PurSupplier.ItemsSource = _db.GetSuppliers();
         PurProduct.ItemsSource = _db.GetProducts(null);
@@ -269,9 +378,17 @@ public partial class MainWindow : Window
 
     private void SaveSale_Click(object? s, RoutedEventArgs e)
     {
-        if (SaleCustomer.SelectedItem is not Customer c) { Fail("Choose a customer."); return; }
+        if (SaleCustomer.SelectedItem is not Customer c) { Fail("Choose a customer or Walk-in customer."); return; }
         var pay = SalePayment.SelectedItem as string ?? "";
-        var (id, err) = _db.CreateSale(c.Id, pay, _cart.ToList());
+
+        int customerId = c.Id;
+        if (customerId == 0)                       // walk-in: use the shared walk-in record
+        {
+            var (walkId, walkErr) = _db.GetWalkInCustomerId();
+            if (walkErr != null) { Fail(walkErr); return; }
+            customerId = walkId;
+        }
+        var (id, err) = _db.CreateSale(customerId, pay, _cart.ToList());
         Notify(err, $"Sale #{id} saved.");
         if (err != null) return;
         _cart.Clear(); UpdateCartTotal();
@@ -377,10 +494,12 @@ public partial class MainWindow : Window
     // ============================== STAFF (owner only) ==============================
     private void AddUser_Click(object? s, RoutedEventArgs e)
     {
-        var err = _db.CreateUser(NewUserName.Text ?? "", NewUserPassword.Text ?? "", NewUserDisplay.Text ?? "");
+        var err = _db.CreateUser(NewUserName.Text ?? "", NewUserPassword.Text ?? "",
+                                 NewUserDisplay.Text ?? "", NewUserPosition.SelectedItem as string ?? "");
         Notify(err, "Employee account created.");
         if (err != null) return;
         NewUserName.Text = NewUserDisplay.Text = NewUserPassword.Text = "";
+        NewUserPosition.SelectedItem = null;
         RefreshUsers();
     }
 

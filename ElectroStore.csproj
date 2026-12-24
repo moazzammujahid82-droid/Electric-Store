@@ -13,6 +13,7 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.1.5" />
     <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.1.5" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="5.2.2" />
+    <PackageReference Include="QuestPDF" Version="2024.12.3" />
 
     <!-- SQL: when you connect a real database, add ONE of these packages:
          SQL Server : Microsoft.Data.SqlClient

@@ -8,6 +8,7 @@ public static class Lookups
     public static readonly string[] Categories = { "Fan", "Lighting", "Wiring", "Switch", "Appliance", "Accessory" };
     public static readonly string[] PaymentMethods = { "Cash", "Card", "Online" };
     public static readonly string[] RepairStatuses = { "Received", "Diagnosing", "In Repair", "Completed", "Delivered", "Cancelled" };
+    public static readonly string[] Positions = { "Technician", "Salesman", "Helper" };
 }
 
 public class Product

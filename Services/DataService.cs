@@ -1,4 +1,3 @@
-// Services/DataService.cs
 using System.Data;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
@@ -6,11 +5,6 @@ using DatabaseApp.Models;
 
 namespace DatabaseApp.Services;
 
-/// <summary>
-/// ALL database access lives here. Every method calls a stored procedure (dbo.usp_*)
-/// defined in Database/ElectroStore.sql. Methods that change data return an error
-/// message, or null when everything worked.
-/// </summary>
 public class DataService
 {
     // ---------------- helpers ----------------
@@ -21,7 +15,7 @@ public class DataService
     private static string? ErrorText(SqlException ex) =>
         ex.Errors.Count > 0 ? ex.Errors[0].Message : ex.Message;
 
-    // Runs a procedure that changes data
+    // Runs a procedure that changes data. Returns an error message, or null on success.
     private static string? Exec(string proc, params (string Name, object? Value)[] args)
     {
         try
@@ -35,7 +29,7 @@ public class DataService
         catch (SqlException ex) { return ErrorText(ex); }
     }
 
-    // Runs a procedure that returns rows and maps each row
+    // Runs a procedure that returns rows and maps each row to an object
     private static List<T> Query<T>(string proc, Func<SqlDataReader, T> map,
                                     params (string Name, object? Value)[] args)
     {
@@ -53,23 +47,43 @@ public class DataService
     // =====================================================================================
     public AppUser? Login(string username, string password) =>
         Query("dbo.usp_Login",
-              r => new AppUser { Id = r.GetInt32(0), Username = r.GetString(1), DisplayName = r.GetString(2), Role = r.GetString(3) },
+              r => new AppUser
+              {
+                  Id = r.GetInt32(0),
+                  Username = r.GetString(1),
+                  DisplayName = r.GetString(2),
+                  Role = r.GetString(3)
+              },
               ("@Username", username.Trim()), ("@Password", password))
         .FirstOrDefault();
 
+    // usp_GetUsers returns: UserID, Username, DisplayName, Role, Position, IsActive
     public List<AppUser> GetUsers() =>
         Query("dbo.usp_GetUsers",
-              r => new AppUser { Id = r.GetInt32(0), Username = r.GetString(1), DisplayName = r.GetString(2),
-                                 Role = r.GetString(3), IsActive = r.GetBoolean(4) });
+              r => new AppUser
+              {
+                  Id = r.GetInt32(0),
+                  Username = r.GetString(1),
+                  DisplayName = r.GetString(2),
+                  Role = r.GetString(3),
+                  Position = r.GetString(4),
+                  IsActive = r.GetBoolean(5)
+              });
 
-    public string? CreateUser(string username, string password, string displayName)
+    // Employees are always created with Role = 'Employee'
+    public string? CreateUser(string username, string password, string displayName, string position)
     {
         if (username.Trim().Length < 3) return "Username must be at least 3 characters.";
         if (password.Length < 6) return "Password must be at least 6 characters.";
         if (displayName.Trim().Length < 2) return "Display name is required.";
+        if (!Lookups.Positions.Contains(position)) return "Choose a position: Technician, Salesman or Helper.";
+
         return Exec("dbo.usp_CreateUser",
-                    ("@Username", username.Trim()), ("@Password", password),
-                    ("@DisplayName", displayName.Trim()), ("@Role", "Employee"));
+                    ("@Username", username.Trim()),
+                    ("@Password", password),
+                    ("@DisplayName", displayName.Trim()),
+                    ("@Role", "Employee"),
+                    ("@Position", position));
     }
 
     public string? SetUserActive(int userId, bool active) =>
@@ -84,18 +98,19 @@ public class DataService
         return value ?? fallback;
     }
 
-    public void SetSetting(string key, string value)
-    {
+    public void SetSetting(string key, string value) =>
         Exec("dbo.usp_SetSetting", ("@SettingKey", key), ("@SettingValue", value));
-    }
 
     // =====================================================================================
     //  PRODUCTS
     // =====================================================================================
     public List<Product> GetProducts(string? search) =>
         Query("dbo.usp_GetProducts",
-              r => new Product { Id = r.GetInt32(0), Sku = r.GetString(1), Name = r.GetString(2), Category = r.GetString(3),
-                                 Price = r.GetDecimal(4), Stock = r.GetInt32(5), WarrantyMonths = r.GetInt32(6) },
+              r => new Product
+              {
+                  Id = r.GetInt32(0), Sku = r.GetString(1), Name = r.GetString(2), Category = r.GetString(3),
+                  Price = r.GetDecimal(4), Stock = r.GetInt32(5), WarrantyMonths = r.GetInt32(6)
+              },
               ("@Search", Clean(search)));
 
     public string? AddProduct(Product p)
@@ -134,8 +149,11 @@ public class DataService
     // =====================================================================================
     public List<Customer> GetCustomers(string? search) =>
         Query("dbo.usp_GetCustomers",
-              r => new Customer { Id = r.GetInt32(0), Name = r.GetString(1), Phone = r.GetString(2), Email = r.GetString(3),
-                                  Street = r.GetString(4), Area = r.GetString(5), City = r.GetString(6) },
+              r => new Customer
+              {
+                  Id = r.GetInt32(0), Name = r.GetString(1), Phone = r.GetString(2), Email = r.GetString(3),
+                  Street = r.GetString(4), Area = r.GetString(5), City = r.GetString(6)
+              },
               ("@Search", Clean(search)));
 
     public string? AddCustomer(Customer c)
@@ -149,6 +167,26 @@ public class DataService
     }
 
     public string? DeleteCustomer(int id) => Exec("dbo.usp_DeleteCustomer", ("@CustomerID", id));
+
+    // One shared customer row stands in for every walk-in buyer, so single-visit customers
+    // never need their own record. The row is created automatically the first time it is needed.
+    public const string WalkInName = "Walk-in customer";
+
+    public (int id, string? error) GetWalkInCustomerId()
+    {
+        try
+        {
+            int? Find() => GetCustomers(null).FirstOrDefault(c => c.Name == WalkInName)?.Id;
+            if (Find() is int existing) return (existing, null);
+
+            var err = Exec("dbo.usp_AddCustomer",
+                           ("@Name", WalkInName), ("@Phone", "03000000000"), ("@Email", null),
+                           ("@Street", "Walk-in"), ("@Area", "Walk-in"), ("@City", "Lahore"));
+            if (err != null) return (0, err);
+            return Find() is int created ? (created, null) : (0, "Could not create the walk-in customer.");
+        }
+        catch (SqlException ex) { return (0, ErrorText(ex)); }
+    }
 
     // =====================================================================================
     //  SUPPLIERS AND TECHNICIANS
@@ -165,9 +203,10 @@ public class DataService
 
     public string? DeleteSupplier(int id) => Exec("dbo.usp_DeleteSupplier", ("@SupplierID", id));
 
+    // Active employees whose Position is Technician
     public List<Technician> GetTechnicians() =>
         Query("dbo.usp_GetTechnicians",
-              r => new Technician { Id = r.GetInt32(0), Name = r.GetString(1), Phone = r.GetString(2) });
+              r => new Technician { Id = r.GetInt32(0), Name = r.GetString(1), Phone = "" });
 
     // =====================================================================================
     //  SALES
@@ -175,13 +214,19 @@ public class DataService
     public List<Sale> GetSales()
     {
         var sales = Query("dbo.usp_GetSales",
-            r => new Sale { Id = r.GetInt32(0), SaleDate = r.GetDateTime(1), PaymentMethod = r.GetString(2),
-                            CustomerId = r.GetInt32(3), CustomerName = r.GetString(4) });
+            r => new Sale
+            {
+                Id = r.GetInt32(0), SaleDate = r.GetDateTime(1), PaymentMethod = r.GetString(2),
+                CustomerId = r.GetInt32(3), CustomerName = r.GetString(4)
+            });
 
         var items = Query("dbo.usp_GetSaleItems",
             r => (SaleId: r.GetInt32(0),
-                  Line: new CartLine { ProductId = r.GetInt32(1), ProductName = r.GetString(2),
-                                       Quantity = r.GetInt32(3), UnitPrice = r.GetDecimal(4) }));
+                  Line: new CartLine
+                  {
+                      ProductId = r.GetInt32(1), ProductName = r.GetString(2),
+                      Quantity = r.GetInt32(3), UnitPrice = r.GetDecimal(4)
+                  }));
 
         foreach (var s in sales)
             s.Items = items.Where(i => i.SaleId == s.Id).Select(i => i.Line).ToList();
@@ -219,9 +264,12 @@ public class DataService
     // =====================================================================================
     public List<Purchase> GetPurchases() =>
         Query("dbo.usp_GetPurchases",
-              r => new Purchase { Id = r.GetInt32(0), PurchaseDate = r.GetDateTime(1), SupplierId = r.GetInt32(2),
-                                  SupplierName = r.GetString(3), ProductId = r.GetInt32(4), ProductName = r.GetString(5),
-                                  Quantity = r.GetInt32(6), UnitCost = r.GetDecimal(7) });
+              r => new Purchase
+              {
+                  Id = r.GetInt32(0), PurchaseDate = r.GetDateTime(1), SupplierId = r.GetInt32(2),
+                  SupplierName = r.GetString(3), ProductId = r.GetInt32(4), ProductName = r.GetString(5),
+                  Quantity = r.GetInt32(6), UnitCost = r.GetDecimal(7)
+              });
 
     public string? CreatePurchase(int supplierId, int productId, int qty, decimal unitCost)
     {

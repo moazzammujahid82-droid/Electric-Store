@@ -1,29 +1,26 @@
 -- ============================================================
---  ElectroStore database: tables, stored procedures, seed data
---  Run once in VS Code (SQL Server extension) on localhost,1433.
---  Every error raised by a procedure uses THROW 50000 with a readable message.
+--  ElectroStore: complete database script
+--  Run in VS Code on localhost,1433 while connected to master.
+--  WARNING: drops and recreates the ElectroStore database.
 -- ============================================================
+USE master;
+GO
 
-IF DB_ID('ElectroStore') IS NULL CREATE DATABASE ElectroStore;
+IF DB_ID('ElectroStore') IS NOT NULL
+BEGIN
+    ALTER DATABASE ElectroStore SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+    DROP DATABASE ElectroStore;
+END
+GO
+
+CREATE DATABASE ElectroStore;
 GO
 USE ElectroStore;
 GO
 
--- ---------- drop old tables so the script can be re-run ----------
-IF OBJECT_ID('dbo.SaleItem', 'U')    IS NOT NULL DROP TABLE dbo.SaleItem;
-IF OBJECT_ID('dbo.Sale', 'U')        IS NOT NULL DROP TABLE dbo.Sale;
-IF OBJECT_ID('dbo.Purchase', 'U')    IS NOT NULL DROP TABLE dbo.Purchase;
-IF OBJECT_ID('dbo.RepairOrder', 'U') IS NOT NULL DROP TABLE dbo.RepairOrder;
-IF OBJECT_ID('dbo.Product', 'U')     IS NOT NULL DROP TABLE dbo.Product;
-IF OBJECT_ID('dbo.Customer', 'U')    IS NOT NULL DROP TABLE dbo.Customer;
-IF OBJECT_ID('dbo.Supplier', 'U')    IS NOT NULL DROP TABLE dbo.Supplier;
-IF OBJECT_ID('dbo.Technician', 'U')  IS NOT NULL DROP TABLE dbo.Technician;
-IF OBJECT_ID('dbo.Setting', 'U')     IS NOT NULL DROP TABLE dbo.Setting;
-IF OBJECT_ID('dbo.AppUser', 'U')     IS NOT NULL DROP TABLE dbo.AppUser;
-IF TYPE_ID('dbo.SaleLineType') IS NOT NULL DROP TYPE dbo.SaleLineType;
-GO
-
--- ---------- tables ----------
+-- ============================================================
+--  TABLES
+-- ============================================================
 CREATE TABLE dbo.Product (
     ProductID       INT IDENTITY(1,1) PRIMARY KEY,
     SKU             VARCHAR(30)   NOT NULL UNIQUE,
@@ -51,10 +48,16 @@ CREATE TABLE dbo.Supplier (
     City        NVARCHAR(40)  NOT NULL DEFAULT ''
 );
 
-CREATE TABLE dbo.Technician (
-    TechnicianID INT IDENTITY(1,1) PRIMARY KEY,
-    Name         NVARCHAR(80) NOT NULL,
-    Phone        VARCHAR(15)  NOT NULL DEFAULT ''
+-- Staff: owner, technicians, salesmen and helpers. Position is NULL for the owner.
+CREATE TABLE dbo.AppUser (
+    UserID        INT IDENTITY(1,1) PRIMARY KEY,
+    Username      NVARCHAR(40)  NOT NULL UNIQUE,
+    DisplayName   NVARCHAR(80)  NOT NULL,
+    Role          NVARCHAR(10)  NOT NULL CHECK (Role IN ('Owner', 'Employee')),
+    Position      NVARCHAR(12)  NULL CHECK (Position IN ('Technician', 'Salesman', 'Helper')),
+    PasswordSalt  NVARCHAR(36)  NOT NULL,
+    PasswordHash  VARBINARY(32) NOT NULL,
+    IsActive      BIT           NOT NULL DEFAULT 1
 );
 
 CREATE TABLE dbo.Sale (
@@ -81,10 +84,11 @@ CREATE TABLE dbo.Purchase (
     PurchaseDate  DATE          NOT NULL DEFAULT CAST(GETDATE() AS DATE)
 );
 
+-- TechnicianID points to an employee in AppUser whose Position is 'Technician'
 CREATE TABLE dbo.RepairOrder (
     RepairID         INT IDENTITY(1,1) PRIMARY KEY,
     CustomerID       INT           NOT NULL REFERENCES dbo.Customer(CustomerID),
-    TechnicianID     INT           NULL REFERENCES dbo.Technician(TechnicianID),
+    TechnicianID     INT           NULL REFERENCES dbo.AppUser(UserID),
     ApplianceType    NVARCHAR(60)  NOT NULL,
     FaultDescription NVARCHAR(200) NOT NULL,
     ReceivedDate     DATE          NOT NULL DEFAULT CAST(GETDATE() AS DATE),
@@ -95,31 +99,23 @@ CREATE TABLE dbo.RepairOrder (
 );
 
 CREATE TABLE dbo.Setting (
-    SettingKey    VARCHAR(40)  PRIMARY KEY,
+    SettingKey    VARCHAR(40)   PRIMARY KEY,
     SettingValue  NVARCHAR(200) NOT NULL
-);
-
-CREATE TABLE dbo.AppUser (
-    UserID        INT IDENTITY(1,1) PRIMARY KEY,
-    Username      NVARCHAR(40)  NOT NULL UNIQUE,
-    DisplayName   NVARCHAR(80)  NOT NULL,
-    Role          NVARCHAR(10)  NOT NULL CHECK (Role IN ('Owner', 'Employee')),
-    PasswordSalt  NVARCHAR(36)  NOT NULL,
-    PasswordHash  VARBINARY(32) NOT NULL,
-    IsActive      BIT           NOT NULL DEFAULT 1
 );
 GO
 
--- table type used to send a cart to usp_CreateSale
 CREATE TYPE dbo.SaleLineType AS TABLE (
     ProductID  INT NOT NULL,
     Quantity   INT NOT NULL
 );
 GO
 
--- =====================================================================
---  LOGIN AND STAFF
--- =====================================================================
+INSERT INTO dbo.Setting (SettingKey, SettingValue) VALUES ('StoreName', 'ElectroStore');
+GO
+
+-- ============================================================
+--  MEMBER 1: login, staff accounts, settings, dashboard
+-- ============================================================
 CREATE OR ALTER PROCEDURE dbo.usp_Login
     @Username NVARCHAR(40),
     @Password NVARCHAR(100)
@@ -138,7 +134,7 @@ CREATE OR ALTER PROCEDURE dbo.usp_GetUsers
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT UserID, Username, DisplayName, Role, IsActive
+    SELECT UserID, Username, DisplayName, Role, ISNULL(Position, '-') AS Position, IsActive
     FROM dbo.AppUser
     ORDER BY Role, Username;
 END
@@ -148,16 +144,19 @@ CREATE OR ALTER PROCEDURE dbo.usp_CreateUser
     @Username    NVARCHAR(40),
     @Password    NVARCHAR(100),
     @DisplayName NVARCHAR(80),
-    @Role        NVARCHAR(10)
+    @Role        NVARCHAR(10),
+    @Position    NVARCHAR(12) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
     IF EXISTS (SELECT 1 FROM dbo.AppUser WHERE Username = @Username)
         THROW 50000, 'Username already exists.', 1;
+    IF @Role = 'Employee' AND @Position IS NULL
+        THROW 50000, 'Choose a position: Technician, Salesman or Helper.', 1;
 
     DECLARE @Salt NVARCHAR(36) = CONVERT(NVARCHAR(36), NEWID());
-    INSERT INTO dbo.AppUser (Username, DisplayName, Role, PasswordSalt, PasswordHash)
-    VALUES (@Username, @DisplayName, @Role, @Salt,
+    INSERT INTO dbo.AppUser (Username, DisplayName, Role, Position, PasswordSalt, PasswordHash)
+    VALUES (@Username, @DisplayName, @Role, @Position, @Salt,
             HASHBYTES('SHA2_256', CAST(@Password + @Salt AS VARBINARY(MAX))));
 END
 GO
@@ -177,9 +176,6 @@ BEGIN
 END
 GO
 
--- =====================================================================
---  SETTINGS
--- =====================================================================
 CREATE OR ALTER PROCEDURE dbo.usp_GetSetting
     @SettingKey VARCHAR(40)
 AS
@@ -203,9 +199,34 @@ BEGIN
 END
 GO
 
--- =====================================================================
---  PRODUCTS
--- =====================================================================
+CREATE OR ALTER PROCEDURE dbo.usp_GetDashboardStats
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT
+        (SELECT COALESCE(SUM(Quantity * SalePrice), 0) FROM dbo.SaleItem)                              AS TotalSales,
+        (SELECT COALESCE(SUM(StockQty), 0)            FROM dbo.Product)                                AS StockItems,
+        (SELECT COUNT(*) FROM dbo.RepairOrder WHERE Status IN ('Received', 'Diagnosing', 'In Repair')) AS PendingRepairs,
+        (SELECT COALESCE(SUM(Quantity * UnitCost), 0) FROM dbo.Purchase)                               AS PurchasesTotal;
+END
+GO
+
+-- owner account and sample staff
+EXEC dbo.usp_CreateUser
+    @Username = N'Moazzam Mujahid', @Password = N'qwerty',
+    @DisplayName = N'Moazzam Mujahid', @Role = N'Owner';
+EXEC dbo.usp_CreateUser
+    @Username = N'imran', @Password = N'tech123',
+    @DisplayName = N'Imran Ali', @Role = N'Employee', @Position = N'Technician';
+EXEC dbo.usp_CreateUser
+    @Username = N'bilal', @Password = N'tech123',
+    @DisplayName = N'Bilal Khan', @Role = N'Employee', @Position = N'Technician';
+GO
+
+-- ============================================================
+--  MEMBER 2: products, customers, suppliers, technicians
+-- ============================================================
+-- ----- PRODUCTS -----
 CREATE OR ALTER PROCEDURE dbo.usp_GetProducts
     @Search NVARCHAR(100) = NULL
 AS
@@ -219,12 +240,8 @@ END
 GO
 
 CREATE OR ALTER PROCEDURE dbo.usp_AddProduct
-    @SKU        VARCHAR(30),
-    @Name       NVARCHAR(100),
-    @Category   NVARCHAR(30),
-    @Price      DECIMAL(10,2),
-    @Stock      INT,
-    @Warranty   INT
+    @SKU VARCHAR(30), @Name NVARCHAR(100), @Category NVARCHAR(30),
+    @Price DECIMAL(10,2), @Stock INT, @Warranty INT
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -236,13 +253,8 @@ END
 GO
 
 CREATE OR ALTER PROCEDURE dbo.usp_UpdateProduct
-    @ProductID  INT,
-    @SKU        VARCHAR(30),
-    @Name       NVARCHAR(100),
-    @Category   NVARCHAR(30),
-    @Price      DECIMAL(10,2),
-    @Stock      INT,
-    @Warranty   INT
+    @ProductID INT, @SKU VARCHAR(30), @Name NVARCHAR(100), @Category NVARCHAR(30),
+    @Price DECIMAL(10,2), @Stock INT, @Warranty INT
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -250,7 +262,6 @@ BEGIN
         THROW 50000, 'Product not found.', 1;
     IF EXISTS (SELECT 1 FROM dbo.Product WHERE SKU = @SKU AND ProductID <> @ProductID)
         THROW 50000, 'SKU already exists.', 1;
-
     UPDATE dbo.Product
     SET SKU = @SKU, ProductName = @Name, Category = @Category, UnitPrice = @Price,
         StockQty = @Stock, WarrantyMonths = @Warranty
@@ -270,9 +281,7 @@ BEGIN
 END
 GO
 
--- =====================================================================
---  CUSTOMERS
--- =====================================================================
+-- ----- CUSTOMERS -----
 CREATE OR ALTER PROCEDURE dbo.usp_GetCustomers
     @Search NVARCHAR(100) = NULL
 AS
@@ -287,12 +296,8 @@ END
 GO
 
 CREATE OR ALTER PROCEDURE dbo.usp_AddCustomer
-    @Name   NVARCHAR(80),
-    @Phone  VARCHAR(11),
-    @Email  NVARCHAR(100) = NULL,
-    @Street NVARCHAR(100),
-    @Area   NVARCHAR(60),
-    @City   NVARCHAR(60)
+    @Name NVARCHAR(80), @Phone VARCHAR(11), @Email NVARCHAR(100) = NULL,
+    @Street NVARCHAR(100), @Area NVARCHAR(60), @City NVARCHAR(60)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -315,9 +320,7 @@ BEGIN
 END
 GO
 
--- =====================================================================
---  SUPPLIERS AND TECHNICIANS
--- =====================================================================
+-- ----- SUPPLIERS -----
 CREATE OR ALTER PROCEDURE dbo.usp_GetSuppliers
 AS
 BEGIN
@@ -327,9 +330,7 @@ END
 GO
 
 CREATE OR ALTER PROCEDURE dbo.usp_AddSupplier
-    @Name  NVARCHAR(80),
-    @Phone VARCHAR(15),
-    @City  NVARCHAR(40)
+    @Name NVARCHAR(80), @Phone VARCHAR(15), @City NVARCHAR(40)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -348,17 +349,40 @@ BEGIN
 END
 GO
 
+-- ----- TECHNICIANS (active employees whose Position is Technician) -----
 CREATE OR ALTER PROCEDURE dbo.usp_GetTechnicians
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT TechnicianID, Name, Phone FROM dbo.Technician ORDER BY Name;
+    SELECT UserID AS TechnicianID, DisplayName AS Name
+    FROM dbo.AppUser
+    WHERE Position = 'Technician' AND IsActive = 1
+    ORDER BY DisplayName;
 END
 GO
 
--- =====================================================================
---  SALES
--- =====================================================================
+-- ----- SAMPLE DATA -----
+INSERT INTO dbo.Product (SKU, ProductName, Category, UnitPrice, StockQty, WarrantyMonths) VALUES
+    ('FAN-56-AC',   'Ceiling Fan 56 inch', 'Fan',       14500, 12,  24),
+    ('LED-12W-B22', 'LED Bulb 12W',        'Lighting',  350,   200, 12),
+    ('IRN-1200',    'Electric Iron 1200W', 'Appliance', 3200,  25,  12),
+    ('SW-2WAY',     'Two-way Switch',      'Switch',    120,   150, 0);
+
+INSERT INTO dbo.Customer (Name, Phone, Email, Street, Area, City) VALUES
+    ('Ahmed Raza', '03001234567', 'ahmed.raza@example.com', '12 Main Blvd', 'Gulberg',    'Lahore'),
+    ('Sana Iqbal', '03219876543', NULL,                     '45 Block C',   'Model Town', 'Lahore'),
+    ('Ali Ahmed',  '03451112233', NULL,                     '7 Canal Rd',   'Johar Town', 'Lahore'),
+    ('Usman Khan', '03124445566', NULL,                     '88 Mall Rd',   'Cantt',      'Lahore');
+
+INSERT INTO dbo.Supplier (Name, Phone, City) VALUES
+    ('Lahore Electric Traders', '04235001122', 'Lahore'),
+    ('Pak Fans Wholesale',      '04237003344', 'Gujranwala');
+GO
+
+-- ============================================================
+--  MEMBER 3: sales, purchases, repairs, reports
+-- ============================================================
+-- ----- SALES -----
 CREATE OR ALTER PROCEDURE dbo.usp_GetSales
 AS
 BEGIN
@@ -431,6 +455,7 @@ BEGIN
 END
 GO
 
+-- ----- PURCHASES -----
 CREATE OR ALTER PROCEDURE dbo.usp_GetPurchases
 AS
 BEGIN
@@ -473,9 +498,7 @@ BEGIN
 END
 GO
 
--- =====================================================================
---  REPAIRS
--- =====================================================================
+-- ----- REPAIRS -----
 -- @Top = 5 for the dashboard, a very large number for the full list
 CREATE OR ALTER PROCEDURE dbo.usp_GetRepairs
     @Top INT
@@ -484,12 +507,12 @@ BEGIN
     SET NOCOUNT ON;
     SELECT TOP (@Top)
            r.RepairID, c.CustomerID, c.Name AS CustomerName,
-           t.TechnicianID, ISNULL(t.Name, '') AS TechnicianName,
+           t.UserID AS TechnicianID, ISNULL(t.DisplayName, '') AS TechnicianName,
            r.ApplianceType, r.FaultDescription, r.ReceivedDate, r.CompletedDate,
            r.Status, r.RepairCharge
     FROM dbo.RepairOrder r
-    JOIN dbo.Customer c        ON c.CustomerID   = r.CustomerID
-    LEFT JOIN dbo.Technician t ON t.TechnicianID = r.TechnicianID
+    JOIN dbo.Customer c     ON c.CustomerID = r.CustomerID
+    LEFT JOIN dbo.AppUser t ON t.UserID     = r.TechnicianID
     ORDER BY r.ReceivedDate DESC, r.RepairID DESC;
 END
 GO
@@ -509,7 +532,7 @@ BEGIN
 END
 GO
 
--- business rule BR8: Completed or Delivered gets a CompletedDate (the CHECK constraint stops dates before ReceivedDate)
+-- business rule BR8: Completed or Delivered gets a CompletedDate
 CREATE OR ALTER PROCEDURE dbo.usp_UpdateRepair
     @RepairID     INT,
     @Status       NVARCHAR(20),
@@ -532,21 +555,7 @@ BEGIN
 END
 GO
 
--- =====================================================================
---  DASHBOARD AND REPORTS
--- =====================================================================
-CREATE OR ALTER PROCEDURE dbo.usp_GetDashboardStats
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SELECT
-        (SELECT COALESCE(SUM(Quantity * SalePrice), 0) FROM dbo.SaleItem)                                   AS TotalSales,
-        (SELECT COALESCE(SUM(StockQty), 0)            FROM dbo.Product)                                     AS StockItems,
-        (SELECT COUNT(*) FROM dbo.RepairOrder WHERE Status IN ('Received', 'Diagnosing', 'In Repair'))      AS PendingRepairs,
-        (SELECT COALESCE(SUM(Quantity * UnitCost), 0) FROM dbo.Purchase)                                    AS PurchasesTotal;
-END
-GO
-
+-- ----- REPORTS -----
 CREATE OR ALTER PROCEDURE dbo.usp_GetProductSalesReport
 AS
 BEGIN
@@ -563,51 +572,17 @@ CREATE OR ALTER PROCEDURE dbo.usp_GetTechnicianReport
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT t.Name,
+    SELECT t.DisplayName AS Name,
            COUNT(r.RepairID) AS TotalJobs,
            SUM(CASE WHEN r.Status IN ('Received', 'Diagnosing', 'In Repair') THEN 1 ELSE 0 END) AS OpenJobs,
            COALESCE(SUM(r.RepairCharge), 0) AS Revenue
-    FROM dbo.Technician t
-    LEFT JOIN dbo.RepairOrder r ON r.TechnicianID = t.TechnicianID
-    GROUP BY t.TechnicianID, t.Name
+    FROM dbo.AppUser t
+    LEFT JOIN dbo.RepairOrder r ON r.TechnicianID = t.UserID
+    WHERE t.Position = 'Technician'
+    GROUP BY t.UserID, t.DisplayName
     ORDER BY TotalJobs DESC;
 END
 GO
 
--- =====================================================================
---  SEED DATA
--- =====================================================================
-INSERT INTO dbo.Setting (SettingKey, SettingValue) VALUES ('StoreName', 'ElectroStore');
-
-INSERT INTO dbo.Product (SKU, ProductName, Category, UnitPrice, StockQty, WarrantyMonths) VALUES
-    ('FAN-56-AC',   'Ceiling Fan 56 inch', 'Fan',       14500, 12,  24),
-    ('LED-12W-B22', 'LED Bulb 12W',        'Lighting',  350,   200, 12),
-    ('IRN-1200',    'Electric Iron 1200W', 'Appliance', 3200,  25,  12),
-    ('SW-2WAY',     'Two-way Switch',      'Switch',    120,   150, 0);
-
-INSERT INTO dbo.Customer (Name, Phone, Email, Street, Area, City) VALUES
-    ('Ahmed Raza', '03001234567', 'ahmed.raza@example.com', '12 Main Blvd', 'Gulberg',    'Lahore'),
-    ('Sana Iqbal', '03219876543', NULL,                     '45 Block C',   'Model Town', 'Lahore'),
-    ('Ali Ahmed',  '03451112233', NULL,                     '7 Canal Rd',   'Johar Town', 'Lahore'),
-    ('Usman Khan', '03124445566', NULL,                     '88 Mall Rd',   'Cantt',      'Lahore');
-
-INSERT INTO dbo.Supplier (Name, Phone, City) VALUES
-    ('Lahore Electric Traders', '04235001122', 'Lahore'),
-    ('Pak Fans Wholesale',      '04237003344', 'Gujranwala');
-
-INSERT INTO dbo.Technician (Name, Phone) VALUES
-    ('Imran Ali',  '03111234567'),
-    ('Bilal Khan', '03331239876');
-
--- owner account (employees are created later by the owner in the Staff page)
-EXEC dbo.usp_CreateUser
-    @Username    = N'Moazzam Mujahid',
-    @Password    = N'qwerty',
-    @DisplayName = N'Moazzam Mujahid',
-    @Role        = N'Owner';
-GO
-
 PRINT 'ElectroStore is ready. Owner login: Moazzam Mujahid / qwerty';
 GO
-
-

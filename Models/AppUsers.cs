@@ -6,7 +6,8 @@ public class AppUser
     public int Id { get; set; }
     public string Username { get; set; } = "";
     public string DisplayName { get; set; } = "";
-    public string Role { get; set; } = "";      // "Owner" or "Employee"
+    public string Role { get; set; } = "";  // "Owner" or "Employee"
+    public string Position { get; set; } = "";    
     public bool IsActive { get; set; } = true;
 }
 
