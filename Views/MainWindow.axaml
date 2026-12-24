@@ -603,6 +603,19 @@
                 <!-- ================= REPORTS (owner) ================= -->
                 <StackPanel x:Name="PageReports" Spacing="22" IsVisible="False">
                     <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="h2" Text="Save or print this report"/>
+                            <WrapPanel>
+                                <Button Classes="accent" Content="Save as PDF" Click="SavePdf_Click" Margin="0,0,18,0"/>
+                                <TextBlock Text="Printer" Classes="muted" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                <ComboBox x:Name="PrinterBox" Width="240" Margin="0,0,10,0"/>
+                                <Button Classes="ghost" Content="↻" Click="RefreshPrinters_Click" Margin="0,0,10,0"/>
+                                <Button Classes="ghost" Content="Print report" Click="PrintReport_Click"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="PrinterNote" Classes="muted" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
                         <StackPanel Spacing="16">
                             <TextBlock Classes="h2" Text="Sales per product"/>
                             <DataGrid x:Name="ProductReportGrid" Height="220" AutoGenerateColumns="False" IsReadOnly="True">
@@ -629,37 +642,38 @@
                     </Border>
                 </StackPanel>
 
-                <!-- ================= STAFF (owner) ================= -->
-                <StackPanel x:Name="PageUsers" Spacing="22" IsVisible="False">
-                    <Border Classes="card">
-                        <StackPanel Spacing="10">
-                            <TextBlock Classes="h2" Text="Add employee"/>
-                            <TextBlock Classes="muted" Text="New accounts are always employees. Only the owner manages staff."/>
-                            <WrapPanel Margin="0,10,0,0">
-                                <TextBox x:Name="NewUserName" Classes="f" Watermark="Username"/>
-                                <TextBox x:Name="NewUserDisplay" Classes="f" Width="240" Watermark="Full name"/>
-                                <TextBox x:Name="NewUserPassword" Classes="f" Width="200" Watermark="Password (min 6)" PasswordChar="•"/>
-                            </WrapPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <Button Classes="accent" Content="+  Add employee" Click="AddUser_Click"/>
-                                <Button Classes="ghost" Content="Deactivate selected" Click="DeactivateUser_Click"/>
-                                <Button Classes="ghost" Content="Reactivate selected" Click="ReactivateUser_Click"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-                    <Border Classes="card">
-                        <DataGrid x:Name="UsersGrid" Height="320" AutoGenerateColumns="False" IsReadOnly="True">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="60"/>
-                                <DataGridTextColumn Header="Username" Binding="{Binding Username}" Width="200"/>
-                                <DataGridTextColumn Header="Name" Binding="{Binding DisplayName}" Width="*"/>
-                                <DataGridTextColumn Header="Role" Binding="{Binding Role}" Width="120"/>
-                                <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive}" Width="90"/>
-                            </DataGrid.Columns>
-                        </DataGrid>
-                    </Border>
-                </StackPanel>
-
+              <!-- ================= STAFF (owner) ================= -->
+<StackPanel x:Name="PageUsers" Spacing="22" IsVisible="False">
+    <Border Classes="card">
+        <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="Add employee"/>
+            <TextBlock Classes="muted" Text="Choose a position. Technicians appear in the repair drop-downs automatically."/>
+            <WrapPanel Margin="0,10,0,0">
+                <TextBox x:Name="NewUserName" Classes="f" Watermark="Username"/>
+                <TextBox x:Name="NewUserDisplay" Classes="f" Width="240" Watermark="Full name"/>
+                <TextBox x:Name="NewUserPassword" Classes="f" Width="200" Watermark="Password (min 6)" PasswordChar="•"/>
+                <ComboBox x:Name="NewUserPosition" Classes="f" Width="180" PlaceholderText="Position"/>
+            </WrapPanel>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Classes="accent" Content="+  Add employee" Click="AddUser_Click"/>
+                <Button Classes="ghost" Content="Deactivate selected" Click="DeactivateUser_Click"/>
+                <Button Classes="ghost" Content="Reactivate selected" Click="ReactivateUser_Click"/>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+    <Border Classes="card">
+        <DataGrid x:Name="UsersGrid" Height="320" AutoGenerateColumns="False" IsReadOnly="True">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="60"/>
+                <DataGridTextColumn Header="Username" Binding="{Binding Username}" Width="200"/>
+                <DataGridTextColumn Header="Name" Binding="{Binding DisplayName}" Width="*"/>
+                <DataGridTextColumn Header="Role" Binding="{Binding Role}" Width="120"/>
+                <DataGridTextColumn Header="Position" Binding="{Binding Position}" Width="130"/>
+                <DataGridCheckBoxColumn Header="Active" Binding="{Binding IsActive}" Width="90"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </Border>
+</StackPanel>
                 <!-- ================= SETTINGS (owner) ================= -->
                 <StackPanel x:Name="PageSettings" Spacing="22" IsVisible="False">
                     <Border Classes="card">
